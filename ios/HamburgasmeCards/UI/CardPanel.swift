@@ -53,27 +53,29 @@ struct SizeEditor: View {
     @State private var typed = ""
 
     var body: some View {
-        VStack(spacing: 6) {
-            ForEach(CardSize.Side.allCases) { side in
-                HStack(spacing: 8) {
-                    Text(side.name)
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    step(side, -1, "minus")
-                    Button {
-                        typed = ""
-                        typing = side
-                    } label: {
-                        Text(Centimetres.label(size[side]))
-                            .font(.headline)
-                            .monospacedDigit()
-                            .frame(width: 104, height: 44)
-                            .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(CardSize.Side.allCases) { side in
+                    VStack(spacing: 5) {
+                        Text(side.name).font(.caption.weight(.semibold))
+                        Button {
+                            typed = ""
+                            typing = side
+                        } label: {
+                            Text(Centimetres.label(size[side]))
+                                .font(.headline)
+                                .monospacedDigit()
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .accessibilityLabel("\(side.name), \(Centimetres.label(size[side]))")
+                        .accessibilityHint("Type a value")
+                        .accessibilityIdentifier("value-\(side.id)")
+                        HStack(spacing: 5) {
+                            step(side, -1, "minus")
+                            step(side, 1, "plus")
+                        }
                     }
-                    .accessibilityLabel("\(side.name), \(Centimetres.label(size[side]))")
-                    .accessibilityHint("Type a value")
-                    .accessibilityIdentifier("value-\(side.id)")
-                    step(side, 1, "plus")
                 }
             }
             HStack(spacing: 8) {
@@ -110,7 +112,7 @@ struct SizeEditor: View {
         Button { table.setSize(side, to: size[side] + sign * side.step) } label: {
             Image(systemName: symbol)
                 .font(.headline)
-                .frame(width: 48, height: 44)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonRepeatBehavior(.enabled)

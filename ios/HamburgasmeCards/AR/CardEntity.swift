@@ -9,7 +9,6 @@ final class CardEntity {
 
     private let body: ModelEntity
     private let picture: ModelEntity
-    private let shadow: ModelEntity
     private let frame = OutlineEntity(colour: Palette.bun)
     private let edges = Entity()
     private var bars: [ModelEntity] = []
@@ -23,12 +22,11 @@ final class CardEntity {
         let tones: [CGFloat] = [1, 1.15, 0.75, 0.9, 0.6, 0.75]
         body = ModelEntity(
             mesh: .generateBox(width: 1, height: 1, depth: 1, splitFaces: true),
-            materials: tones.map { UnlitMaterial(color: side.toned($0)) })
+            materials: tones.map { Artwork.flat(side.toned($0)) })
         picture = ModelEntity(mesh: .generatePlane(width: 1, depth: 1), materials: [Artwork.material(for: kind)])
-        shadow = ModelEntity(mesh: .generatePlane(width: 1, depth: 1), materials: [Artwork.shadow])
-        [shadow, body, picture, edges, frame.root].forEach { root.addChild($0) }
+        [body, picture, edges, frame.root].forEach { root.addChild($0) }
         for _ in 0..<9 {
-            let bar = ModelEntity(mesh: Artwork.unitBox, materials: [UnlitMaterial(color: Palette.sauce)])
+            let bar = ModelEntity(mesh: Artwork.unitBox, materials: [Artwork.flat(Palette.sauce)])
             bars.append(bar)
             edges.addChild(bar)
         }
@@ -48,8 +46,6 @@ final class CardEntity {
         body.position.y = m.y / 2
         picture.scale = [m.x, 1, m.z]
         picture.position.y = m.y + 0.0003
-        shadow.scale = [m.x * 1.4 + 0.012, 1, m.z * 1.4 + 0.012]
-        shadow.position.y = 0.0004
         frame.show(width: m.x, height: m.z, margin: 0.004)
 
         labels[.width]?.write(Centimetres.label(size.width))
@@ -90,7 +86,7 @@ final class OutlineEntity {
 
     init(colour: UIColor) {
         for _ in 0..<4 {
-            let side = ModelEntity(mesh: Artwork.unitBox, materials: [UnlitMaterial(color: colour)])
+            let side = ModelEntity(mesh: Artwork.unitBox, materials: [Artwork.flat(colour)])
             sides.append(side)
             root.addChild(side)
         }
@@ -167,45 +163,23 @@ enum Artwork {
     private static var prints: [CardKind: UnlitMaterial] = [:]
     private static var pictures: [String: (material: UnlitMaterial, aspect: Float)] = [:]
 
+    /// A plain colour that room light doesn't change, so that the print looks like the artwork.
+    static func flat(_ colour: UIColor) -> UnlitMaterial {
+        guard #available(iOS 18.0, *) else { return UnlitMaterial(color: colour) }
+        var material = UnlitMaterial(applyPostProcessToneMap: false)
+        material.color = .init(tint: colour)
+        return material
+    }
+
     static func material(for kind: CardKind) -> UnlitMaterial {
         if let ready = prints[kind] { return ready }
-        var material = UnlitMaterial(color: .white)
+        var material = flat(.white)
         if let image = UIImage(named: kind.imageName)?.cgImage, let texture = makeTexture(image) {
             material.color = .init(tint: .white, texture: .init(texture))
         }
         prints[kind] = material
         return material
     }
-
-    /// A soft dark patch under a card, so that it looks like it lies on the table.
-    static let shadow: UnlitMaterial = {
-        let side = 128
-        // How dark one line of pixels is: 0 at the rim, 1 from a quarter of the way in.
-        let ramp = (0..<side).map { i -> Float in
-            let fromRim = Float(min(i, side - 1 - i)) / (Float(side) * 0.28)
-            let t = min(1, fromRim)
-            return t * t * (3 - 2 * t)
-        }
-        var pixels: [UInt8] = []
-        pixels.reserveCapacity(side * side * 4)
-        for y in 0..<side {
-            for x in 0..<side {
-                let value = UInt8(255 * ramp[x] * ramp[y])
-                pixels.append(contentsOf: [value, value, value, value])
-            }
-        }
-        var material = UnlitMaterial(color: .black)
-        material.blending = .transparent(opacity: 0.0)
-        if let data = CGDataProvider(data: Data(pixels) as CFData),
-           let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
-                               space: CGColorSpaceCreateDeviceRGB(),
-                               bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-                               provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
-           let texture = try? TextureResource.generate(from: image, options: .init(semantic: .raw)) {
-            material.blending = .transparent(opacity: .init(scale: 0.5, texture: .init(texture)))
-        }
-        return material
-    }()
 
     static func label(_ text: String) -> (material: UnlitMaterial, aspect: Float)? {
         if let ready = pictures[text] { return ready }
@@ -222,7 +196,7 @@ enum Artwork {
             (text as NSString).draw(at: CGPoint(x: 24, y: (size.height - written.height) / 2), withAttributes: attributes)
         }
         guard let picture = image.cgImage, let texture = makeTexture(picture) else { return nil }
-        var material = UnlitMaterial(color: .white)
+        var material = flat(.white)
         material.color = .init(tint: .white, texture: .init(texture))
         // A pinch goes through many sizes; the old ones are not needed any more.
         if pictures.count > 150 { pictures.removeAll() }

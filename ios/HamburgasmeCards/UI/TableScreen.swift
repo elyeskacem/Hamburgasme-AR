@@ -162,7 +162,8 @@ struct TableScreen: View {
                     Button { table.place() } label: {
                         Label("Place", systemImage: "plus")
                             .font(.title3.bold())
-                            .padding(.horizontal, 26)
+                            .fixedSize()
+                            .padding(.horizontal, 22)
                             .frame(height: 56)
                             .foregroundStyle(.white)
                             .background(Color.sauce, in: Capsule())
@@ -181,13 +182,13 @@ struct TableScreen: View {
             ForEach(CardKind.allCases) { kind in
                 let isChosen = table.nextKind == kind
                 Button { table.nextKind = kind } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Image(kind.thumbnailName)
                             .resizable()
                             .aspectRatio(3 / 4, contentMode: .fit)
                             .frame(height: 60)
                             .clipShape(RoundedRectangle(cornerRadius: 5))
-                        Text(kind.name).font(.headline)
+                        Text(kind.name).font(.headline).fixedSize()
                     }
                     .padding(6)
                     .padding(.trailing, 8)
@@ -200,7 +201,7 @@ struct TableScreen: View {
             Button { editsNextSize = true } label: {
                 VStack(spacing: 3) {
                     Image(systemName: "ruler").font(.headline)
-                    Text(table.nextSize.text)
+                    Text(table.nextSize.text.replacingOccurrences(of: " × ", with: "×"))
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .multilineTextAlignment(.center)
@@ -221,7 +222,7 @@ struct Tray: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(12)
-            .background(Color.ink.opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
+            .background(Color.ink.opacity(0.94), in: RoundedRectangle(cornerRadius: 24))
     }
 }
 

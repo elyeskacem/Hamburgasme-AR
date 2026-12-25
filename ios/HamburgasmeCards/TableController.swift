@@ -104,7 +104,7 @@ final class TableController: NSObject, ObservableObject {
 
     /// Puts a new card behind the dot in the middle of the screen, or beside a card that is already there.
     func place() {
-        guard let spot = aim() else {
+        guard let spot = landing() else {
             notice = Notice(text: "Point the dot at the table first")
             return
         }
@@ -113,11 +113,7 @@ final class TableController: NSObject, ObservableObject {
     }
 
     private func add(_ kind: CardKind, size: CardSize, at point: SIMD3<Float>, yaw: Float) {
-        let wanted = Footprint(centre: SIMD2(point.x, point.z), yaw: yaw, size: size)
-        let neighbours = cards.filter { abs($0.position.y - point.y) < 0.05 }.map(\.footprint)
-        let gap = EdgeLayout.textHeight(for: size) * 2.5
-        let free = TableMath.freeSpot(for: wanted, among: neighbours, gap: gap)
-        let card = Card(id: UUID(), kind: kind, size: size, position: SIMD3(free.x, point.y, free.y), yaw: yaw)
+        let card = Card(id: UUID(), kind: kind, size: size, position: free(point, size: size, yaw: yaw), yaw: yaw)
         let entity = CardEntity(kind: kind)
         entity.showsSizes = showsSizes
         entities[card.id] = entity
@@ -125,6 +121,14 @@ final class TableController: NSObject, ObservableObject {
         cards.append(card)
         follow(card)
         layOut()
+    }
+
+    /// The point itself, or the nearest one where a card doesn't cover another and its sizes stay readable.
+    private func free(_ point: SIMD3<Float>, size: CardSize, yaw: Float) -> SIMD3<Float> {
+        let wanted = Footprint(centre: SIMD2(point.x, point.z), yaw: yaw, size: size)
+        let neighbours = cards.filter { abs($0.position.y - point.y) < 0.05 }.map(\.footprint)
+        let spot = TableMath.freeSpot(for: wanted, among: neighbours, gap: EdgeLayout.textHeight(for: size) * 3)
+        return SIMD3(spot.x, point.y, spot.y)
     }
 
     func select(_ id: Card.ID?) {
@@ -212,7 +216,12 @@ final class TableController: NSObject, ObservableObject {
         }
     }
 
-    /// Where the next card would land. It is turned so that the person can read it.
+    /// Where the next card will land.
+    private func landing() -> (point: SIMD3<Float>, yaw: Float)? {
+        aim().map { (free($0.point, size: nextSize, yaw: $0.yaw), $0.yaw) }
+    }
+
+    /// The place behind the dot, and the turn that lets the person read a card there.
     private func aim() -> (point: SIMD3<Float>, yaw: Float)? {
         let middle = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         guard view.bounds.width > 0, let point = stage.surface(at: middle) else { return nil }
@@ -227,7 +236,7 @@ final class TableController: NSObject, ObservableObject {
     }
 
     private func moveGhost() {
-        let spot = aim()
+        let spot = landing()
         if canPlace != (spot != nil) { canPlace = spot != nil }
         guard let spot, selection == nil, dragged == nil, !isTakingPhoto else {
             ghost.root.isEnabled = false
