@@ -47,6 +47,10 @@ async function askForMotion(): Promise<void> {
 export async function startSlam(holder: HTMLElement, events: SessionEvents, simulated = false): Promise<ARSession> {
   // Must come first, while the tap still counts.
   if ('DeviceMotionEvent' in window) await askForMotion()
+  const probe = document.createElement('canvas')
+  if (!(probe.getContext('webgl2') ?? probe.getContext('webgl'))) {
+    throw new ARError('This browser cannot draw 3D, which AR needs. Try Safari on iPhone or Chrome on Android.', 'unsupported')
+  }
   const XR8 = await loadEngine()
 
   const canvas = document.createElement('canvas')
