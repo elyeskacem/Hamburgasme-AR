@@ -10,6 +10,10 @@ module.exports = {
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',
   platforms: ['ios'],
+  plugins: [
+    // Shows the JSON file in the iPhone's Files app.
+    ['expo-file-system', { enableFileSharing: true, supportsOpeningDocumentsInPlace: true }],
+  ],
   ios: {
     bundleIdentifier: `com.elyeskacem.hamburgasmear${isDevelopment ? '.dev' : ''}`,
     supportsTablet: false,

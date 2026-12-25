@@ -167,7 +167,7 @@ class LidarView: ExpoView, ARSessionDelegate {
 
   // MARK: - Measuring
 
-  /// Marks the surface under the crosshair. Returns its position in metres,
+  /// Marks the surface under the crosshair. Returns its position and distance in metres,
   /// or nil when there is no reliable distance or the phone has lost its place.
   func markPoint() -> [String: Double]? {
     guard let frame = arView.session.currentFrame,
@@ -189,7 +189,12 @@ class LidarView: ExpoView, ARSessionDelegate {
     arView.scene.addAnchor(marker)
     markers.append(marker)
 
-    return ["x": Double(position.x), "y": Double(position.y), "z": Double(position.z)]
+    return [
+      "x": Double(position.x),
+      "y": Double(position.y),
+      "z": Double(position.z),
+      "distance": Double(distance)
+    ]
   }
 
   func clearPoints() {

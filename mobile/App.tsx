@@ -7,10 +7,16 @@ import {
   availability,
   LidarView,
   type LidarViewRef,
-  type Point,
   type Reading,
   type Status,
 } from './modules/lidar';
+import {
+  countSaved,
+  loadData,
+  savePoint,
+  type SavedMeasurement,
+  type SavedPoint,
+} from './src/scanFile';
 
 const TRACKING_HINTS: Record<Reading['tracking'], string> = {
   normal: '',
@@ -23,8 +29,12 @@ function formatDistance(metres: number) {
   return metres < 1 ? `${(metres * 100).toFixed(1)} cm` : `${metres.toFixed(2)} m`;
 }
 
-function distanceBetween(a: Point, b: Point) {
-  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+function openFile() {
+  try {
+    return { saved: countSaved(loadData()), error: '' };
+  } catch {
+    return { saved: null, error: 'The data file could not be opened.' };
+  }
 }
 
 export default function App() {
@@ -53,8 +63,11 @@ function Scanner() {
   const [status, setStatus] = useState<Status | null>(null);
   const [showMesh, setShowMesh] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(false);
-  const [points, setPoints] = useState<Point[]>([]);
-  const [message, setMessage] = useState('');
+  const [firstPoint, setFirstPoint] = useState<SavedPoint | null>(null);
+  const [measurement, setMeasurement] = useState<SavedMeasurement | null>(null);
+  const [opened] = useState(openFile);
+  const [saved, setSaved] = useState(opened.saved);
+  const [message, setMessage] = useState(opened.error);
 
   if (!LidarView) return null;
 
@@ -68,21 +81,31 @@ function Scanner() {
     );
   }
 
+  // Only clears the screen. Saved points stay in the file.
   const clear = async () => {
-    setPoints([]);
+    setFirstPoint(null);
+    setMeasurement(null);
     setMessage('');
     await lidar.current?.clearPoints();
   };
 
   const mark = async () => {
-    if (points.length === 2) await clear();
+    if (measurement) await clear();
     const point = await lidar.current?.markPoint();
     if (!point) {
       setMessage('No reliable distance here. Try another spot.');
       return;
     }
-    setMessage('');
-    setPoints((current) => [...current, point].slice(-2));
+    try {
+      const result = savePoint(point, measurement ? null : firstPoint);
+      setSaved(countSaved(result.data));
+      setFirstPoint(result.point);
+      setMeasurement(result.measurement);
+      setMessage('');
+    } catch {
+      await clear();
+      setMessage('This point could not be saved.');
+    }
   };
 
   const problem = status && status.state !== 'running' ? status.message : '';
@@ -90,7 +113,7 @@ function Scanner() {
     problem ||
     message ||
     TRACKING_HINTS[reading.tracking] ||
-    (points.length === 1 ? 'Aim at the second point and mark it' : '');
+    (firstPoint && !measurement ? 'Aim at the second point and mark it' : '');
 
   return (
     <View style={styles.screen}>
@@ -115,19 +138,24 @@ function Scanner() {
           <Text style={styles.distance}>
             {reading.distance === undefined ? '—' : formatDistance(reading.distance)}
           </Text>
-          {points.length === 2 && (
+          {measurement && (
             <Text style={styles.measure}>
-              Between the points: {formatDistance(distanceBetween(points[0], points[1]))}
+              Between the points: {formatDistance(measurement.distance)}
             </Text>
           )}
           {hint !== '' && <Text style={styles.hint}>{hint}</Text>}
+          {saved && (
+            <Text style={styles.label}>
+              Saved: {saved.points} points, {saved.measurements} measurements
+            </Text>
+          )}
         </View>
 
         <View style={styles.buttons}>
           <Button label="Surfaces" active={showMesh} onPress={() => setShowMesh(!showMesh)} />
           <Button label="Heat map" active={showHeatmap} onPress={() => setShowHeatmap(!showHeatmap)} />
           <Button label="Mark" onPress={mark} />
-          <Button label="Clear" disabled={points.length === 0} onPress={clear} />
+          <Button label="Clear" disabled={!firstPoint} onPress={clear} />
         </View>
       </SafeAreaView>
     </View>
