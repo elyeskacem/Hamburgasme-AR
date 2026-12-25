@@ -73,7 +73,7 @@ export class Dimensions {
     const w = size.w / 100
     const h = size.h / 100
     const t = size.t / 100
-    const text = clamp(Math.max(w, h) * 0.07, 0.008, 0.09)
+    const text = clamp(Math.max(w, h) * 0.085, 0.009, 0.11)
     const gap = text * 0.35
     const line = text * 0.1
     const tick = text * 0.7
