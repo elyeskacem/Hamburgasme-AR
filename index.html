@@ -18,6 +18,11 @@
         <div class="picker" id="home-picker" role="radiogroup" aria-label="Poster"></div>
       </section>
 
+      <section class="stance" role="radiogroup" aria-label="How the poster sits on the table">
+        <button type="button" role="radio" data-standing="yes">Standing up</button>
+        <button type="button" role="radio" data-standing="no">Lying flat</button>
+      </section>
+
       <section aria-labelledby="size-title">
         <h2 id="size-title">Real size in cm</h2>
         <div id="home-size"></div>
@@ -28,6 +33,11 @@
         <button class="primary" id="start" type="button">Open the AR camera</button>
         <button class="secondary" id="quicklook" type="button" hidden></button>
         <button class="secondary" id="quicklook-all" type="button" hidden></button>
+        <button class="link" id="quicklook-check" type="button" hidden>Check the size in Apple AR with a bank card</button>
+        <p class="hint" id="quicklook-hint" hidden>
+          In Apple AR, point at the table until the poster rests on it. If it floats above the table or sinks to the floor, it looks the wrong size.
+          To check, lay a real bank card inside the red frame. It should fit exactly.
+        </p>
         <p class="hint" id="start-hint"></p>
       </div>
 

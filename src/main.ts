@@ -18,7 +18,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const ui = {
   home: $('home'), ar: $('ar'), view: $('view'), stage: $('stage'), labels: $('labels'), reticle: $('reticle'),
   start: $<HTMLButtonElement>('start'), startHint: $('start-hint'), quicklook: $<HTMLButtonElement>('quicklook'),
-  quicklookAll: $<HTMLButtonElement>('quicklook-all'), showDims: $<HTMLInputElement>('show-dims'),
+  quicklookAll: $<HTMLButtonElement>('quicklook-all'), quicklookCheck: $<HTMLButtonElement>('quicklook-check'), quicklookHint: $('quicklook-hint'), showDims: $<HTMLInputElement>('show-dims'),
   distance: $('distance'), distanceTo: $('distance-to'), coach: $('coach'), toast: $('toast'),
   add: $('add'), edit: $('edit'), place: $<HTMLButtonElement>('place'), stand: $('stand'), credit: $('credit'),
   scale: $('scale'), rescale: $('rescale'), rulerPicker: $('ruler-picker'), rulerDone: $<HTMLButtonElement>('ruler-done'),
@@ -29,6 +29,9 @@ const ui = {
 let session: ARSession | null = null
 let poster: PosterId = 'menu'
 let nextSize: Size = { ...DEFAULT_SIZE }
+let nextStanding = true
+/** The placed poster that was touched last; the start screen takes over its size. */
+let lastTouched: Panel | null = null
 let panels: Panel[] = []
 let selected: Panel | null = null
 let lastLayout: Placed[] = []
@@ -73,9 +76,18 @@ function choose(id: PosterId) {
 
 const homePreview = posterPreview($('poster-preview'))
 
+const stance = document.querySelectorAll<HTMLButtonElement>('.stance button')
+for (const b of stance) {
+  b.addEventListener('click', () => {
+    nextStanding = b.dataset.standing === 'yes'
+    paintHome()
+  })
+}
+
 /** Everything on the start screen that shows the chosen poster or its size. */
 function paintHome() {
-  homePreview.show(poster, nextSize)
+  homePreview.show(poster, nextSize, nextStanding)
+  for (const b of stance) b.setAttribute('aria-checked', String((b.dataset.standing === 'yes') === nextStanding))
   paintQuickLook()
 }
 
@@ -176,6 +188,15 @@ function leave() {
       x: p.root.position.x, z: p.root.position.z, yaw: p.root.rotation.y,
     }))
   }
+  // What was set in the camera is what Apple AR and the next poster should use.
+  const from = lastTouched ?? panels.at(-1)
+  if (from) {
+    nextSize = { ...from.size }
+    nextStanding = from.standing
+    homeSize.set(nextSize)
+    choose(from.poster)
+  }
+  lastTouched = null
   for (const p of panels) p.dispose()
   endScale()
   panels = []
@@ -268,6 +289,7 @@ ui.place.addEventListener('click', async () => {
   if (session !== here) return
   const panel = new Panel(id, texture, nextSize)
   panel.showDimensions(ui.showDims.checked)
+  panel.setStanding(nextStanding)
   panel.root.position.copy(point).divideScalar(unit())
   // A hair higher each time, so overlapping posters don't flicker.
   panel.root.position.y += panels.length * 0.0004
@@ -292,6 +314,7 @@ function select(panel: Panel | null) {
   ui.add.hidden = !!panel || !!ruler
   ui.rescale.hidden = ui.add.hidden || !session || session.measured
   if (panel) {
+    lastTouched = panel
     editSize.set(panel.size)
     paintStand()
   }
@@ -318,6 +341,7 @@ $('all').addEventListener('click', () => {
 $('remove').addEventListener('click', () => {
   if (!selected) return
   const gone = selected
+  lastTouched = null
   select(null)
   panels = panels.filter((p) => p !== gone)
   labels.get(gone)?.remove()
@@ -494,28 +518,33 @@ function paintQuickLook() {
   if (!quickLookSupported) return
   ui.quicklook.hidden = false
   ui.quicklook.textContent = `Open this ${POSTERS[poster].name} poster in Apple AR, ${sizeText(nextSize)}`
+  ui.quicklookCheck.hidden = ui.quicklookHint.hidden = false
   ui.quicklookAll.hidden = lastLayout.length < 2
   ui.quicklookAll.textContent = `Open my last ${lastLayout.length} placed posters in Apple AR`
 }
 
-async function openInAppleAR(button: HTMLButtonElement, layout: Placed[]) {
+async function openInAppleAR(button: HTMLButtonElement, layout: Placed[], card = false) {
+  const label = button.textContent
   button.disabled = true
   button.textContent = 'Preparing…'
   try {
     const { buildUsdz, openQuickLook } = await import('./quicklook')
-    openQuickLook(await buildUsdz(layout, ui.showDims.checked))
+    openQuickLook(await buildUsdz(layout, { dimensions: ui.showDims.checked, card }))
   } catch (e) {
     console.error(e)
     ui.startHint.textContent = 'Apple’s viewer could not open. Try again.'
   } finally {
     button.disabled = false
+    button.textContent = label
     paintQuickLook()
   }
 }
 
-ui.quicklook.addEventListener('click', () =>
-  openInAppleAR(ui.quicklook, [{ poster, size: { ...nextSize }, standing: false, x: 0, z: 0, yaw: 0 }]),
-)
+/** One poster, exactly as the start screen shows it. */
+const onePoster = (): Placed[] => [{ poster, size: { ...nextSize }, standing: nextStanding, x: 0, z: 0, yaw: 0 }]
+
+ui.quicklook.addEventListener('click', () => openInAppleAR(ui.quicklook, onePoster()))
+ui.quicklookCheck.addEventListener('click', () => openInAppleAR(ui.quicklookCheck, onePoster(), true))
 ui.quicklookAll.addEventListener('click', () => openInAppleAR(ui.quicklookAll, lastLayout))
 
 // ---------------------------------------------------------------- small things
