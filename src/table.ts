@@ -123,7 +123,7 @@ export function drawTable(stage: HTMLElement, { long, short, gapLong, gapShort, 
 
 /** What to tell when the posters are too big for the table. */
 export function tooSmall(size: Size) {
-  const short = round2(size.h / 50)
-  const long = Math.max(short, round2(size.w / 50))
+  const short = Math.ceil(size.h * 2) / 100
+  const long = Math.max(short, Math.ceil(size.w * 2) / 100)
   return `These posters overlap. At ${size.w} × ${size.h} cm the table must be at least ${long} × ${short} m.`
 }
