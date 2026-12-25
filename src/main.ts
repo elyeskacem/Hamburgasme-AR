@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { attachGestures } from './gestures'
 import { DEFAULT_SIZE, Panel, POSTERS, POSTER_IDS, posterTexture, type PosterId, type Size } from './panels'
 import { isIOS, makePhoto, savePhoto, type Photo } from './photos'
+import { posterPreview } from './preview'
 import type { Placed } from './quicklook'
 import { Ruler, RULERS, type RulerId } from './ruler'
 import { ARError, type ARSession } from './session'
@@ -17,6 +18,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const ui = {
   home: $('home'), ar: $('ar'), view: $('view'), stage: $('stage'), labels: $('labels'), reticle: $('reticle'),
   start: $<HTMLButtonElement>('start'), startHint: $('start-hint'), quicklook: $<HTMLButtonElement>('quicklook'),
+  quicklookAll: $<HTMLButtonElement>('quicklook-all'), showDims: $<HTMLInputElement>('show-dims'),
   distance: $('distance'), distanceTo: $('distance-to'), coach: $('coach'), toast: $('toast'),
   add: $('add'), edit: $('edit'), place: $<HTMLButtonElement>('place'), stand: $('stand'), credit: $('credit'),
   scale: $('scale'), rescale: $('rescale'), rulerPicker: $('ruler-picker'), rulerDone: $<HTMLButtonElement>('ruler-done'),
@@ -36,6 +38,9 @@ let rulerId: RulerId = 'card'
 let scaleKnown = false
 let preview: Photo | null = null
 const labels = new Map<Panel, HTMLSpanElement>()
+
+/** iPhone and iPad can hand a model to Apple's own AR viewer. */
+const quickLookSupported = document.createElement('a').relList.supports?.('ar') ?? false
 
 // ---------------------------------------------------------------- choosing
 
@@ -63,9 +68,21 @@ function choose(id: PosterId) {
     for (const b of holder.querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.poster === id))
   }
   ui.place.textContent = `Place ${POSTERS[id].name}`
+  paintHome()
 }
 
-const homeSize = sizeControls($('home-size'), (size) => (nextSize = size))
+const homePreview = posterPreview($('poster-preview'))
+
+/** Everything on the start screen that shows the chosen poster or its size. */
+function paintHome() {
+  homePreview.show(poster, nextSize)
+  paintQuickLook()
+}
+
+const homeSize = sizeControls($('home-size'), (size) => {
+  nextSize = size
+  paintHome()
+})
 const editSize = sizeControls($('edit-size'), (size) => selected?.setSize(size))
 
 // ---------------------------------------------------------------- starting and stopping
@@ -83,7 +100,7 @@ function isPhone() {
   return simulated || isIOS() || /Android/i.test(navigator.userAgent)
 }
 
-if (!isPhone()) ui.startHint.textContent = 'AR needs a phone. Open this page on your iPhone or Android phone.'
+if (!isPhone()) ui.startHint.textContent = 'AR needs a phone. Open this page on an iPhone to place posters with the camera, or to see this one in Apple AR at this size.'
 
 ui.start.addEventListener('click', async () => {
   if (session || ui.start.disabled) return
@@ -171,7 +188,7 @@ function leave() {
   ui.ar.hidden = true
   ui.home.hidden = false
   document.body.style.overflow = ''
-  paintQuickLook()
+  paintHome()
 }
 
 // ---------------------------------------------------------------- every frame
@@ -224,12 +241,11 @@ function onFrame() {
   for (const p of panels) {
     const label = labels.get(p)!
     const away = p.centre(spot).distanceTo(cameraAt)
-    // On the top edge, so it never covers the QR code.
-    p.topEdge(spot).project(camera)
+    p.labelSpot(spot).project(camera)
     const visible = spot.z > -1 && spot.z < 1 && Math.abs(spot.x) < 1.1 && Math.abs(spot.y) < 1.1
     label.hidden = !visible
     if (!visible) continue
-    setText(label, cm(away))
+    setText(label, `${cm(away)} away`)
     const x = ((spot.x + 1) / 2) * ui.labels.clientWidth
     const y = ((1 - spot.y) / 2) * ui.labels.clientHeight
     label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`
@@ -251,6 +267,7 @@ ui.place.addEventListener('click', async () => {
   }
   if (session !== here) return
   const panel = new Panel(id, texture, nextSize)
+  panel.showDimensions(ui.showDims.checked)
   panel.root.position.copy(point).divideScalar(unit())
   // A hair higher each time, so overlapping posters don't flicker.
   panel.root.position.y += panels.length * 0.0004
@@ -471,33 +488,35 @@ function paintGallery() {
 
 // ---------------------------------------------------------------- Apple's viewer
 
-/** iPhone and iPad can hand a model to Apple's own AR viewer. */
-const quickLookSupported = document.createElement('a').relList.supports?.('ar') ?? false
+const sizeText = ({ w, h, t }: Size) => `${w} × ${h} × ${t} cm`
 
 function paintQuickLook() {
   if (!quickLookSupported) return
   ui.quicklook.hidden = false
-  ui.quicklook.textContent =
-    lastLayout.length > 1 ? `View my ${lastLayout.length} posters in Apple AR` : 'View in Apple AR (uses LiDAR)'
+  ui.quicklook.textContent = `Open this ${POSTERS[poster].name} poster in Apple AR, ${sizeText(nextSize)}`
+  ui.quicklookAll.hidden = lastLayout.length < 2
+  ui.quicklookAll.textContent = `Open my last ${lastLayout.length} placed posters in Apple AR`
 }
 
-ui.quicklook.addEventListener('click', async () => {
-  ui.quicklook.disabled = true
-  ui.quicklook.textContent = 'Preparing…'
+async function openInAppleAR(button: HTMLButtonElement, layout: Placed[]) {
+  button.disabled = true
+  button.textContent = 'Preparing…'
   try {
     const { buildUsdz, openQuickLook } = await import('./quicklook')
-    const layout = lastLayout.length > 1
-      ? lastLayout
-      : [{ poster, size: nextSize, standing: false, x: 0, z: 0, yaw: 0 }]
-    openQuickLook(await buildUsdz(layout))
+    openQuickLook(await buildUsdz(layout, ui.showDims.checked))
   } catch (e) {
     console.error(e)
     ui.startHint.textContent = 'Apple’s viewer could not open. Try again.'
   } finally {
-    ui.quicklook.disabled = false
+    button.disabled = false
     paintQuickLook()
   }
-})
+}
+
+ui.quicklook.addEventListener('click', () =>
+  openInAppleAR(ui.quicklook, [{ poster, size: { ...nextSize }, standing: false, x: 0, z: 0, yaw: 0 }]),
+)
+ui.quicklookAll.addEventListener('click', () => openInAppleAR(ui.quicklookAll, lastLayout))
 
 // ---------------------------------------------------------------- small things
 
@@ -514,6 +533,7 @@ function toast(message: string, ms = 3200) {
 // Safari still zooms the page on pinch unless told not to.
 document.addEventListener('gesturestart', (e) => e.preventDefault())
 
-choose('menu')
+// Used on the size tags, which are drawn on a canvas.
+void document.fonts.load('700 72px Poppins')
 homeSize.set(nextSize)
-paintQuickLook()
+choose('menu')

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { Dimensions } from './dimensions'
 import type { Movable } from './gestures'
 
 export type PosterId = 'menu' | 'game'
@@ -88,6 +89,7 @@ export class Panel implements Movable {
   readonly face: THREE.Mesh
   private readonly shadow: THREE.Mesh
   private readonly outline: THREE.LineSegments
+  private readonly dimensions = new Dimensions()
   readonly targets: THREE.Object3D[]
   size: Size
   standing = false
@@ -111,7 +113,7 @@ export class Panel implements Movable {
     this.shadow.rotation.x = -Math.PI / 2
     this.shadow.renderOrder = -1
     this.targets = [this.body, this.face]
-    this.tilt.add(this.body, this.face, this.outline)
+    this.tilt.add(this.body, this.face, this.outline, this.dimensions.group)
     this.root.add(this.tilt, this.shadow)
     this.layout()
   }
@@ -135,14 +137,19 @@ export class Panel implements Movable {
     this.outline.visible = selected
   }
 
+  showDimensions(show: boolean) {
+    this.dimensions.group.visible = show
+  }
+
   /** Where the distance is measured to: the middle of the printed side. */
   centre(target = new THREE.Vector3()): THREE.Vector3 {
     this.root.updateMatrixWorld(true)
     return this.face.getWorldPosition(target)
   }
 
-  topEdge(target: THREE.Vector3): THREE.Vector3 {
-    return this.face.localToWorld(target.set(0, 0.5, 0))
+  /** Where the distance label goes: past the top edge, clear of the QR code and of the width. */
+  labelSpot(target: THREE.Vector3): THREE.Vector3 {
+    return this.face.localToWorld(target.set(0, this.standing && this.dimensions.group.visible ? 0.68 : 0.5, 0))
   }
 
   private layout() {
@@ -156,11 +163,13 @@ export class Panel implements Movable {
     // Flat: printed side up, resting on its back. Standing: on its bottom edge.
     this.tilt.rotation.x = this.standing ? 0 : -Math.PI / 2
     this.tilt.position.y = this.standing ? h / 2 : t / 2
+    this.dimensions.set(this.size, this.standing)
     this.shadow.scale.set(w * 1.45 + 0.01, (this.standing ? t : h) * 1.45 + 0.01, 1)
     this.shadow.position.y = 0.0005
   }
 
   dispose() {
+    this.dimensions.dispose()
     this.root.removeFromParent()
     this.root.traverse((o) => {
       const mesh = o as THREE.Mesh

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js'
+import { Dimensions } from './dimensions'
 import { POSTERS, posterTexture, type PosterId, type Size } from './panels'
 
 /** One poster of a layout, in metres and radians on the table. */
@@ -13,7 +14,7 @@ export interface Placed {
 }
 
 /** Builds the layout as a USDZ file at true size, with its middle at the origin. */
-export async function buildUsdz(layout: Placed[]): Promise<Blob> {
+export async function buildUsdz(layout: Placed[], showDimensions: boolean): Promise<Blob> {
   const cx = layout.reduce((s, p) => s + p.x, 0) / layout.length
   const cz = layout.reduce((s, p) => s + p.z, 0) / layout.length
   const scene = new THREE.Scene()
@@ -25,12 +26,17 @@ export async function buildUsdz(layout: Placed[]): Promise<Blob> {
     map.colorSpace = THREE.SRGBColorSpace
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(w, h, t),
-      new THREE.MeshStandardMaterial({ color: POSTERS[p.poster].side, roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(POSTERS[p.poster].side).convertSRGBToLinear(), roughness: 0.9 }),
     )
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.9 }))
     face.position.z = t / 2 + 0.0003
     const tilt = new THREE.Group()
     tilt.add(body, face)
+    if (showDimensions) {
+      const dimensions = new Dimensions(true)
+      dimensions.set(p.size, p.standing)
+      tilt.add(dimensions.group)
+    }
     tilt.rotation.x = p.standing ? 0 : -Math.PI / 2
     tilt.position.y = p.standing ? h / 2 : t / 2
     const root = new THREE.Group()

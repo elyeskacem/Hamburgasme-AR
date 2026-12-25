@@ -12,19 +12,22 @@
     <main id="home">
       <h1>Put a poster on your table</h1>
 
-      <section aria-labelledby="pick-title">
-        <h2 id="pick-title">Poster</h2>
-        <div class="picker" id="home-picker" role="radiogroup" aria-labelledby="pick-title"></div>
+      <section class="choose">
+        <div id="poster-preview"></div>
+        <p class="hint">Drawn to scale next to a bank-size card.</p>
+        <div class="picker" id="home-picker" role="radiogroup" aria-label="Poster"></div>
       </section>
 
       <section aria-labelledby="size-title">
         <h2 id="size-title">Real size in cm</h2>
         <div id="home-size"></div>
+        <label class="lock"><input type="checkbox" id="show-dims" checked />Write the size on the edges in AR</label>
       </section>
 
       <div class="actions">
         <button class="primary" id="start" type="button">Open the AR camera</button>
-        <button class="secondary" id="quicklook" type="button" hidden>View in Apple AR (uses LiDAR)</button>
+        <button class="secondary" id="quicklook" type="button" hidden></button>
+        <button class="secondary" id="quicklook-all" type="button" hidden></button>
         <p class="hint" id="start-hint"></p>
       </div>
 

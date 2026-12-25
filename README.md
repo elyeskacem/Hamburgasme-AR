@@ -8,7 +8,7 @@ Live: https://elyeskacem.github.io/Hamburgasme-AR/
 
 - Choose the Menu or the Game poster and place as many as you like.
 - Drag to move, pinch to resize, twist to turn, lay flat or stand up.
-- Set width, height and thickness in cm, for one poster or for all of them.
+- Set width, height and thickness in cm, for one poster or for all of them. The start screen draws the poster to scale, and the size is written on its edges there, in AR and in Apple AR.
 - See the distance from the phone to the table and to every poster.
 - Take a photo with the posters in it and save it.
 
@@ -18,7 +18,7 @@ Live: https://elyeskacem.github.io/Hamburgasme-AR/
 | --- | --- | --- |
 | Android with ARCore, in Chrome | WebXR, the phone's own AR | Measured by the phone |
 | iPhone, and other Android phones | 8th Wall engine, in the page | True after a 10-second step: fit a frame over a bank-size card or an A4 sheet. A guess, shown with ≈, if you skip it |
-| iPhone, “View in Apple AR” | Apple AR Quick Look | True size, uses LiDAR on iPhones that have it, no distance shown |
+| iPhone, “Open in Apple AR” | Apple AR Quick Look | True size, uses LiDAR on iPhones that have it, no distance shown |
 
 Safari does not let web pages use LiDAR, so the live distance on iPhone cannot come from it.
 
