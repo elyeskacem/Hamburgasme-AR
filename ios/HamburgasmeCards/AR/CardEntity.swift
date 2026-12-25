@@ -55,7 +55,7 @@ final class CardEntity {
         labels[.width]?.write(Centimetres.label(size.width))
         labels[.height]?.write(Centimetres.label(size.height))
         labels[.thickness]?.write("\(Centimetres.label(size.thickness)) thick")
-        let layout = EdgeLayout(size: size, aspect: labels.mapValues(\.aspect))
+        let layout = EdgeLayout(size: size, aspect: labels.mapValues { $0.aspect })
         for (bar, wanted) in zip(bars, layout.bars) {
             bar.position = wanted.centre
             bar.scale = wanted.size
@@ -170,7 +170,7 @@ enum Artwork {
     static func material(for kind: CardKind) -> UnlitMaterial {
         if let ready = prints[kind] { return ready }
         var material = UnlitMaterial(color: .white)
-        if let image = UIImage(named: kind.imageName)?.cgImage, let texture = texture(image) {
+        if let image = UIImage(named: kind.imageName)?.cgImage, let texture = makeTexture(image) {
             material.color = .init(tint: .white, texture: .init(texture))
         }
         prints[kind] = material
@@ -195,7 +195,7 @@ enum Artwork {
             }
         }
         var material = UnlitMaterial(color: .black)
-        material.blending = .transparent(opacity: 0)
+        material.blending = .transparent(opacity: 0.0)
         if let data = CGDataProvider(data: Data(pixels) as CFData),
            let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
                                space: CGColorSpaceCreateDeviceRGB(),
@@ -221,7 +221,7 @@ enum Artwork {
             context.fill(CGRect(origin: .zero, size: size))
             (text as NSString).draw(at: CGPoint(x: 24, y: (size.height - written.height) / 2), withAttributes: attributes)
         }
-        guard let picture = image.cgImage, let texture = texture(picture) else { return nil }
+        guard let picture = image.cgImage, let texture = makeTexture(picture) else { return nil }
         var material = UnlitMaterial(color: .white)
         material.color = .init(tint: .white, texture: .init(texture))
         // A pinch goes through many sizes; the old ones are not needed any more.
@@ -231,7 +231,7 @@ enum Artwork {
         return ready
     }
 
-    private static func texture(_ image: CGImage) -> TextureResource? {
+    private static func makeTexture(_ image: CGImage) -> TextureResource? {
         try? TextureResource.generate(from: image, options: .init(semantic: .color))
     }
 }

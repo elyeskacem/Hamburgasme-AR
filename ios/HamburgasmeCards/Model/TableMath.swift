@@ -95,13 +95,13 @@ enum TableMath {
 
     /// The card whose printed side the ray meets first. `margin` makes small cards easier to touch.
     static func pick(origin: SIMD3<Float>, direction: SIMD3<Float>, cards: [Card], margin: Float) -> UUID? {
-        let lifts = lifts(of: cards)
+        let lifts = Self.lifts(of: cards)
         var best: (id: UUID, distance: Float)?
         // First an exact touch, then a touch just beside a card.
         for allowed in [0, margin] {
             for (card, lift) in zip(cards, lifts) {
                 let top = card.position.y + lift + card.size.metres.y
-                guard let hit = hit(origin: origin, direction: direction, height: top),
+                guard let hit = Self.hit(origin: origin, direction: direction, height: top),
                       card.footprint.contains(SIMD2(hit.x, hit.z), margin: allowed) else { continue }
                 let distance = simd_distance(origin, hit)
                 if best == nil || distance < best!.distance { best = (card.id, distance) }

@@ -295,13 +295,18 @@ final class TableController: NSObject, ObservableObject {
             return
         }
         do {
-            try await PHPhotoLibrary.shared().performChanges {
-                PHAssetCreationRequest.creationRequestForAsset(from: image)
-            }
+            try await Self.save(image)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             notice = Notice(text: "Photo saved")
         } catch {
             notice = Notice(text: "The photo couldn't be saved")
+        }
+    }
+
+    /// Photos calls back on a queue of its own, so this is not tied to the main one.
+    nonisolated private static func save(_ image: UIImage) async throws {
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetCreationRequest.creationRequestForAsset(from: image)
         }
     }
 }

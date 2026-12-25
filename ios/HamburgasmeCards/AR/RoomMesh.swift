@@ -44,7 +44,7 @@ final class RoomMesh {
         waiting.removeFirst()
         guard let anchor = latest[id] else { return }
         building = true
-        let heights = heights
+        let heights = self.heights
         Task { [weak self] in
             let descriptor = await Task.detached(priority: .utility) {
                 Self.descriptor(of: anchor, without: heights)
