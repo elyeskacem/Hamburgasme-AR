@@ -1,0 +1,79 @@
+name: Build the iPhone app
+
+on:
+  push:
+    branches: [mobile]
+    paths:
+      - mobile/**
+      - .github/workflows/iphone.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.app }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Works on its own, without the PC.
+          - app: HamburgasmeLiDAR
+            variant: production
+            configuration: Release
+          # Loads the code from the PC, with live reload.
+          - app: HamburgasmeDev
+            variant: development
+            configuration: Debug
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Generate the Xcode project
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install the pods
+        run: pod install
+        working-directory: mobile/ios
+      - name: Compile without signing
+        run: |
+          set -o pipefail
+          workspace=$(ls -d ios/*.xcworkspace)
+          xcodebuild build \
+            -workspace "$workspace" \
+            -scheme "$(basename "$workspace" .xcworkspace)" \
+            -configuration ${{ matrix.configuration }} \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | xcbeautify --renderer github-actions
+      - name: Pack the .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/${{ matrix.configuration }}-iphoneos/*.app Payload/
+          zip -qry ${{ matrix.app }}.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          path: mobile/${{ matrix.app }}.ipa
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ${{ matrix.app }}-log
+          path: mobile/xcodebuild.log
+          if-no-files-found: ignore
