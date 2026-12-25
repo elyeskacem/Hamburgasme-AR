@@ -129,6 +129,7 @@ footer p { margin: 0; color: var(--muted); font-size: 0.75rem; }
 .row { display: flex; gap: 0.6rem; margin: 0.4rem 0 0.6rem; }
 .row button { flex: 1; min-height: 2.75rem; border-radius: 12px; font-weight: 700; font-size: 0.9rem; padding: 0.4rem 0.5rem; }
 .row button:not(.primary) { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+#edit .row button { flex: 1 1 auto; width: auto; white-space: nowrap; font-size: 0.85rem; }
 .row .danger { color: #ff8d86; }
 .link { background: none; color: var(--bun); min-height: 2.5rem; width: 100%; font-size: 0.9rem; padding: 0.25rem; }
 .fit { display: grid; grid-template-columns: 2.75rem 1fr 2.75rem; align-items: center; text-align: center; font-size: 0.9rem; color: var(--muted); margin-bottom: 0.6rem; }

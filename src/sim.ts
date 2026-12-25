@@ -128,8 +128,8 @@ export function pretendToBeAPhone() {
   const c = Math.cos(PITCH)
   const s = Math.sin(PITCH)
   const axes: Vec[] = [[1, 0, 0], [0, c, -s], [0, s, c]]
-  // iPhones report acceleration with the opposite sign to the web standard.
-  const local = (v: Vec) => ({ x: -dot(v, axes[0]), y: -dot(v, axes[1]), z: -dot(v, axes[2]) })
+  // With the opposite sign the engine's picture and motion disagree, and its scale drifts.
+  const local = (v: Vec) => ({ x: dot(v, axes[0]), y: dot(v, axes[1]), z: dot(v, axes[2]) })
   setInterval(() => {
     const { acc } = motion(performance.now() - start)
     window.dispatchEvent(
