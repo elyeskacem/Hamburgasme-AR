@@ -44,7 +44,7 @@ async function askForMotion(): Promise<void> {
 }
 
 /** iPhone, and Android phones without ARCore: position and scale are worked out from the video. */
-export async function startSlam(holder: HTMLElement, events: SessionEvents, anyDevice = false): Promise<ARSession> {
+export async function startSlam(holder: HTMLElement, events: SessionEvents, simulated = false): Promise<ARSession> {
   // Must come first, while the tap still counts.
   if ('DeviceMotionEvent' in window) await askForMotion()
   const XR8 = await loadEngine()
@@ -112,13 +112,15 @@ export async function startSlam(holder: HTMLElement, events: SessionEvents, anyD
         },
         onException: (error: unknown) => {
           console.error(error)
-          fail(new ARError('AR stopped working on this phone.', 'other'))
+          const e = error as Error | undefined
+          const where = simulated ? ` ${e?.stack ?? ''}`.slice(0, 900) : ''
+          fail(new ARError(`AR stopped working on this phone. Details: ${e?.message ?? String(error)}${where}`, 'other'))
         },
       },
     ])
     let current: ARSession | undefined
     const { ANY, MOBILE } = XR8.XrConfig.device()
-    XR8.run({ canvas, allowedDevices: anyDevice ? ANY : MOBILE })
+    XR8.run({ canvas, allowedDevices: simulated ? ANY : MOBILE })
   })
 }
 
