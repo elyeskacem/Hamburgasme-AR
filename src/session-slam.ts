@@ -43,7 +43,10 @@ async function askForMotion(): Promise<void> {
   if (answer !== 'granted') throw new ARError('AR needs the motion sensors.', 'motion')
 }
 
-/** iPhone, and Android phones without ARCore: position and scale are worked out from the video. */
+/** The engine starts by taking the phone to be this high above the table, until the scale is set. */
+const GUESSED_HEIGHT = 0.4
+
+/** iPhone, and Android phones without ARCore: movement is worked out from the video. */
 export async function startSlam(holder: HTMLElement, events: SessionEvents, simulated = false): Promise<ARSession> {
   // Must come first, while the tap still counts.
   if ('DeviceMotionEvent' in window) await askForMotion()
@@ -81,7 +84,9 @@ export async function startSlam(holder: HTMLElement, events: SessionEvents, simu
       else reject(error)
     }
 
-    XR8.XrController.configure({ scale: 'absolute', enableLighting: false })
+    // The engine can also guess real scale from the motion sensors, but that is slow and
+    // can be far off. Starting at once and fitting a real object (ruler.ts) is dependable.
+    XR8.XrController.configure({ scale: 'responsive', enableLighting: false })
     XR8.Threejs.configure({ renderCameraTexture: false })
     XR8.CanvasScreenshot.configure({ maxDimension: 4096, jpgCompression: 93 })
     XR8.addCameraPipelineModules([
@@ -94,7 +99,7 @@ export async function startSlam(holder: HTMLElement, events: SessionEvents, simu
         onStart: () => {
           const { scene, camera, renderer } = XR8.Threejs.xrScene()
           renderer.outputColorSpace = THREE.LinearSRGBColorSpace
-          camera.position.set(0, 0.4, 0)
+          camera.position.set(0, GUESSED_HEIGHT, 0)
           XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion })
           const session = makeSession(XR8, scene, camera, cleanUp)
           current = session
@@ -105,7 +110,6 @@ export async function startSlam(holder: HTMLElement, events: SessionEvents, simu
         onUpdate: ({ processCpuResult }: any) => {
           const reality = processCpuResult?.reality
           if (!reality || !current) return
-          // While it is starting, the engine doesn't know the real scale yet.
           if (reality.trackingStatus === 'NORMAL') current.ready = true
           else if (reality.trackingReason === 'INITIALIZING') current.ready = false
           current.camera.updateMatrixWorld(true)
@@ -133,16 +137,18 @@ function makeSession(XR8: any, scene: THREE.Scene, camera: THREE.PerspectiveCame
   const ray = new THREE.Raycaster()
   const middle = new THREE.Vector2(0, 0)
   const point = new THREE.Vector3()
+  const world = new THREE.Group()
+  scene.add(world)
   const session: ARSession = {
     measured: false,
     camera,
-    scene,
+    world,
     ready: false,
     aim: (): Aim => {
       if (!session.ready) return { point: null }
       ray.setFromCamera(middle, camera)
       const hit = ray.ray.intersectPlane(table, point)
-      return { point: hit && hit.distanceTo(ray.ray.origin) < 6 ? hit.clone() : null }
+      return { point: hit && hit.distanceTo(ray.ray.origin) < 6 * world.scale.x ? hit.clone() : null }
     },
     capture: async () => {
       const base64: string = await XR8.CanvasScreenshot.takeScreenshot()

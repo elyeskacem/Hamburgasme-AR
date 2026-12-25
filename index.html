@@ -64,6 +64,16 @@
       <p id="toast" role="status" hidden></p>
 
       <div class="dock">
+        <div id="scale" hidden>
+          <div class="row" id="ruler-picker" role="radiogroup" aria-label="What is on the table"></div>
+          <div class="fit">
+            <button type="button" id="ruler-less" aria-label="Smaller frame">−</button>
+            <span>Pinch, or fine-tune here</span>
+            <button type="button" id="ruler-more" aria-label="Bigger frame">+</button>
+          </div>
+          <button type="button" class="primary" id="ruler-done" disabled>The frame fits</button>
+          <button type="button" class="link" id="ruler-skip">Skip and guess the scale</button>
+        </div>
         <div id="edit" hidden>
           <div id="edit-size"></div>
           <div class="row">
@@ -77,6 +87,7 @@
           <div class="picker small" id="ar-picker" role="radiogroup" aria-label="Poster to place"></div>
           <button type="button" class="primary" id="place" disabled>Place</button>
         </div>
+        <button type="button" class="link" id="rescale" hidden>Set the scale again</button>
         <p class="credit" id="credit">Powered by 8th Wall, Niantic Spatial</p>
       </div>
 

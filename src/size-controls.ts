@@ -79,12 +79,16 @@ export function sizeControls(holder: HTMLElement, onChange: (size: Size) => void
   }
 }
 
-/** A button that repeats while held. */
 function stepButton(text: string, label: string, act: () => void): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
   button.textContent = text
   button.setAttribute('aria-label', label)
+  repeatWhileHeld(button, act)
+  return button
+}
+
+export function repeatWhileHeld(button: HTMLButtonElement, act: () => void) {
   let timer = 0
   let held = false
   const stop = () => {
@@ -105,5 +109,4 @@ function stepButton(text: string, label: string, act: () => void): HTMLButtonEle
     if (!held) act()
     held = false
   })
-  return button
 }

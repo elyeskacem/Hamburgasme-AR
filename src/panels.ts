@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Movable } from './gestures'
 
 export type PosterId = 'menu' | 'game'
 
@@ -77,15 +78,17 @@ const shade = (hex: number, k: number) => new THREE.Color(hex).multiplyScalar(k)
 
 /**
  * One poster in the scene: a solid panel standing on, or lying on, the table.
- * `root` sits on the table surface; everything else hangs off it. Units: metres.
+ * `root` sits on the table surface; everything else hangs off it. Units: metres,
+ * whatever the engine's own scale is, because its parent is `ARSession.world`.
  */
-export class Panel {
+export class Panel implements Movable {
   readonly root = new THREE.Group()
   readonly tilt = new THREE.Group()
   readonly body: THREE.Mesh
   readonly face: THREE.Mesh
   private readonly shadow: THREE.Mesh
   private readonly outline: THREE.LineSegments
+  readonly targets: THREE.Object3D[]
   size: Size
   standing = false
 
@@ -107,7 +110,7 @@ export class Panel {
     )
     this.shadow.rotation.x = -Math.PI / 2
     this.shadow.renderOrder = -1
-    this.body.userData.panel = this.face.userData.panel = this
+    this.targets = [this.body, this.face]
     this.tilt.add(this.body, this.face, this.outline)
     this.root.add(this.tilt, this.shadow)
     this.layout()
@@ -121,6 +124,11 @@ export class Panel {
   setStanding(standing: boolean) {
     this.standing = standing
     this.layout()
+  }
+
+  beginPinch() {
+    const start = { ...this.size }
+    return (f: number) => this.setSize(scaleFace(start, f))
   }
 
   setSelected(selected: boolean) {

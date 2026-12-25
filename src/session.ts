@@ -1,17 +1,18 @@
 import type * as THREE from 'three'
 
 export interface Aim {
-  /** Point on the table under the middle of the screen, or null if there is none. */
+  /** Point on the table under the middle of the screen, in engine units, or null if there is none. */
   point: THREE.Vector3 | null
 }
 
 /** What the page needs from an AR engine, whichever one the phone can run. */
 export interface ARSession {
-  /** True when the phone's own AR measures the room, false when size is worked out from video. */
+  /** True when the phone's own AR measures the room, false when the scale has to be set by hand. */
   readonly measured: boolean
   readonly camera: THREE.PerspectiveCamera
-  readonly scene: THREE.Scene
-  /** False until the engine knows where the table is and how big things are. */
+  /** Holds everything on the table, in metres. Its scale turns metres into the engine's units. */
+  readonly world: THREE.Group
+  /** False until the engine knows where the table is. */
   ready: boolean
   aim(): Aim
   /** The camera picture with the posters in it, or null if the browser won't share the camera picture. */

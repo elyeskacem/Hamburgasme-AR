@@ -17,7 +17,7 @@ Live: https://elyeskacem.github.io/Hamburgasme-AR/
 | Phone | AR engine | Sizes and distance |
 | --- | --- | --- |
 | Android with ARCore, in Chrome | WebXR, the phone's own AR | Measured by the phone |
-| iPhone, and other Android phones | 8th Wall engine, in the page | Estimated from the video and motion sensors, shown with ≈ |
+| iPhone, and other Android phones | 8th Wall engine, in the page | True after a 10-second step: fit a frame over a bank-size card or an A4 sheet. A guess, shown with ≈, if you skip it |
 | iPhone, “View in Apple AR” | Apple AR Quick Look | True size, uses LiDAR on iPhones that have it, no distance shown |
 
 Safari does not let web pages use LiDAR, so the live distance on iPhone cannot come from it.

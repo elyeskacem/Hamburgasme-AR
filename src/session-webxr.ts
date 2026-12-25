@@ -33,6 +33,8 @@ export async function startWebXR(overlay: HTMLElement, events: SessionEvents): P
   renderer.xr.enabled = true
   renderer.xr.setReferenceSpaceType('local')
   const scene = new THREE.Scene()
+  const world = new THREE.Group() // WebXR already counts in metres
+  scene.add(world)
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 50)
 
   let hitSource: XRHitTestSource | undefined
@@ -56,7 +58,7 @@ export async function startWebXR(overlay: HTMLElement, events: SessionEvents): P
   const session: ARSession = {
     measured: true,
     camera,
-    scene,
+    world,
     ready: false,
     aim: (): Aim => ({ point: hasAim ? aimPoint.clone() : null }),
     capture: () => new Promise((resolve, reject) => (pending = { resolve, reject })),

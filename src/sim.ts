@@ -45,6 +45,14 @@ function tableTexture(): HTMLCanvasElement {
     g.fillRect(-s / 2, -s / 2, s, s * (0.3 + rnd()))
     g.restore()
   }
+  // A bank-size card, 8.56 x 5.4 cm, where the camera looks. The table is 1 m wide.
+  const px = 2048
+  const x = 0.5 * px
+  const y = (0.5 - CAMERA_HEIGHT / Math.tan(PITCH)) * px
+  g.fillStyle = '#fff'
+  g.fillRect(x - 0.0428 * px, y - 0.027 * px, 0.0856 * px, 0.054 * px)
+  g.fillStyle = '#1d5fd1'
+  g.fillRect(x - 0.0428 * px, y - 0.012 * px, 0.0856 * px, 0.008 * px)
   return c
 }
 

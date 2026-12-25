@@ -6,10 +6,11 @@ import { attachGestures } from './gestures'
 import { DEFAULT_SIZE, Panel, POSTERS, POSTER_IDS, posterTexture, type PosterId, type Size } from './panels'
 import { isIOS, makePhoto, savePhoto, type Photo } from './photos'
 import type { Placed } from './quicklook'
+import { Ruler, RULERS, type RulerId } from './ruler'
 import { ARError, type ARSession } from './session'
 import { loadEngine, startSlam } from './session-slam'
 import { startWebXR, webxrSupported } from './session-webxr'
-import { sizeControls } from './size-controls'
+import { repeatWhileHeld, sizeControls } from './size-controls'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -18,6 +19,7 @@ const ui = {
   start: $<HTMLButtonElement>('start'), startHint: $('start-hint'), quicklook: $<HTMLButtonElement>('quicklook'),
   distance: $('distance'), distanceTo: $('distance-to'), coach: $('coach'), toast: $('toast'),
   add: $('add'), edit: $('edit'), place: $<HTMLButtonElement>('place'), stand: $('stand'), credit: $('credit'),
+  scale: $('scale'), rescale: $('rescale'), rulerPicker: $('ruler-picker'), rulerDone: $<HTMLButtonElement>('ruler-done'),
   preview: $('preview'), previewImage: $<HTMLImageElement>('preview-image'), shutter: $<HTMLButtonElement>('shutter'),
   gallery: $('gallery'), galleryList: $('gallery-list'),
 }
@@ -28,6 +30,10 @@ let nextSize: Size = { ...DEFAULT_SIZE }
 let panels: Panel[] = []
 let selected: Panel | null = null
 let lastLayout: Placed[] = []
+let ruler: Ruler | null = null
+let rulerId: RulerId = 'card'
+/** False while distances rest on a guess. */
+let scaleKnown = false
 let preview: Photo | null = null
 const labels = new Map<Panel, HTMLSpanElement>()
 
@@ -108,6 +114,8 @@ ui.start.addEventListener('click', async () => {
     }
     ui.ar.classList.toggle('video', !session.measured)
     ui.credit.hidden = session.measured
+    scaleKnown = session.measured
+    if (!session.measured) startScale()
     for (const id of POSTER_IDS) void posterTexture(id)
   } catch (e) {
     ui.ar.hidden = true
@@ -152,6 +160,7 @@ function leave() {
     }))
   }
   for (const p of panels) p.dispose()
+  endScale()
   panels = []
   selected = null
   labels.clear()
@@ -170,7 +179,11 @@ function leave() {
 const cameraAt = new THREE.Vector3()
 const spot = new THREE.Vector3()
 
-const cm = (metres: number) => `${session?.measured ? '' : '≈ '}${Math.round(metres * 100)} cm`
+/** Scene units in one metre. */
+const unit = () => session?.world.scale.x ?? 1
+
+/** Text for a distance in scene units. */
+const cm = (distance: number) => `${scaleKnown ? '' : '≈ '}${Math.round((distance / unit()) * 100)} cm`
 
 function setText(el: HTMLElement, text: string) {
   if (el.textContent !== text) el.textContent = text
@@ -183,8 +196,10 @@ function onFrame() {
   const { point } = session.aim()
 
   ui.reticle.classList.toggle('on', !!point)
-  ui.reticle.hidden = !!selected
+  ui.reticle.hidden = !!selected || !!ruler
   ui.place.disabled = !point
+  if (ruler && !ruler.root.parent && point) dropRuler(ruler, point)
+  ui.rulerDone.disabled = !ruler?.root.parent
 
   if (selected) {
     setText(ui.distance, cm(selected.centre(spot).distanceTo(cameraAt)))
@@ -197,7 +212,9 @@ function onFrame() {
   const coach = !session.ready
     ? session.measured
       ? 'Point at the table and move the phone slowly.'
-      : 'Fill the screen with the table. Move the phone slowly toward it and back until the scale is found.'
+      : 'Fill the screen with the table and move the phone slowly.'
+    : ruler?.root.parent
+      ? `Lay a ${RULERS[ruler.id].name.replace('Bank', 'bank')} flat on the table. Drag, pinch and twist the red frame until it fits.`
     : !point && !selected
       ? 'Point the circle at the table.'
       : ''
@@ -234,13 +251,13 @@ ui.place.addEventListener('click', async () => {
   }
   if (session !== here) return
   const panel = new Panel(id, texture, nextSize)
-  panel.root.position.copy(point)
+  panel.root.position.copy(point).divideScalar(unit())
   // A hair higher each time, so overlapping posters don't flicker.
   panel.root.position.y += panels.length * 0.0004
   // Turned so that it reads the right way up from where the phone is.
   cameraAt.setFromMatrixPosition(here.camera.matrixWorld)
   panel.root.rotation.y = Math.atan2(cameraAt.x - point.x, cameraAt.z - point.z)
-  here.scene.add(panel.root)
+  here.world.add(panel.root)
   panels.push(panel)
   const label = document.createElement('span')
   labels.set(panel, label)
@@ -255,7 +272,8 @@ function select(panel: Panel | null) {
     labels.get(p)?.classList.toggle('on', p === panel)
   }
   ui.edit.hidden = !panel
-  ui.add.hidden = !!panel
+  ui.add.hidden = !!panel || !!ruler
+  ui.rescale.hidden = ui.add.hidden || !session || session.measured
   if (panel) {
     editSize.set(panel.size)
     paintStand()
@@ -292,18 +310,80 @@ $('remove').addEventListener('click', () => {
 
 $('done').addEventListener('click', () => select(null))
 
-const gestures = attachGestures(ui.stage, {
+const gestures = attachGestures<Panel | Ruler>(ui.stage, {
   camera: () => session?.camera,
-  panels: () => panels,
+  unit,
+  items: () => panels,
+  only: () => ruler,
   selected: () => selected,
-  select: (panel) => {
-    if (ui.ar.classList.contains('clean')) return
-    select(panel)
+  select: (item) => {
+    if (ruler || ui.ar.classList.contains('clean')) return
+    select(item instanceof Panel ? item : null)
   },
-  changed: (panel) => {
-    if (panel === selected) editSize.set(panel.size)
+  changed: (item) => {
+    if (item instanceof Panel && item === selected) editSize.set(item.size)
   },
 })
+
+// ---------------------------------------------------------------- setting the scale
+
+for (const id of Object.keys(RULERS) as RulerId[]) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.setAttribute('role', 'radio')
+  button.dataset.ruler = id
+  button.textContent = RULERS[id].name
+  button.addEventListener('click', () => {
+    rulerId = id
+    startScale()
+  })
+  ui.rulerPicker.append(button)
+}
+
+/** Shows the frame to fit over a real object. It lands on the table once the table is found. */
+function startScale() {
+  ruler?.dispose()
+  ruler = new Ruler(rulerId)
+  for (const b of ui.rulerPicker.querySelectorAll('button')) b.setAttribute('aria-checked', String(b.dataset.ruler === rulerId))
+  select(null)
+  ui.scale.hidden = false
+  ui.shutter.style.visibility = 'hidden'
+  for (const p of panels) p.root.visible = false
+  ui.labels.hidden = true
+}
+
+function dropRuler(r: Ruler, point: THREE.Vector3) {
+  r.root.position.copy(point).divideScalar(unit())
+  r.root.rotation.y = Math.atan2(cameraAt.x - point.x, cameraAt.z - point.z)
+  session?.world.add(r.root)
+}
+
+function endScale() {
+  ruler?.dispose()
+  ruler = null
+  ui.scale.hidden = true
+  ui.shutter.style.visibility = ''
+  ui.labels.hidden = false
+  for (const p of panels) p.root.visible = true
+  select(null)
+}
+
+ui.rulerDone.addEventListener('click', () => {
+  if (!session || !ruler) return
+  // The frame had to grow by this factor to match, so a metre is that much bigger here.
+  const { factor } = ruler
+  session.world.scale.multiplyScalar(factor)
+  // Posters already placed stay on their spot and take their true size.
+  for (const p of panels) p.root.position.divideScalar(factor)
+  scaleKnown = true
+  endScale()
+  toast('Scale set. Centimetres are now true on this table.')
+})
+
+$('ruler-skip').addEventListener('click', endScale)
+ui.rescale.addEventListener('click', startScale)
+repeatWhileHeld($<HTMLButtonElement>('ruler-less'), () => ruler?.setFactor(ruler.factor / 1.01))
+repeatWhileHeld($<HTMLButtonElement>('ruler-more'), () => ruler?.setFactor(ruler.factor * 1.01))
 
 // ---------------------------------------------------------------- photos
 
