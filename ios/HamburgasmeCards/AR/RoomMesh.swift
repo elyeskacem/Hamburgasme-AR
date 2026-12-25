@@ -11,7 +11,7 @@ import RealityKit
 final class RoomMesh {
     let root = AnchorEntity(world: .zero)
 
-    private static let margin: Float = 0.025
+    nonisolated private static let margin: Float = 0.025
     private var pieces: [UUID: ModelEntity] = [:]
     private var latest: [UUID: ARMeshAnchor] = [:]
     private var waiting: [UUID] = []

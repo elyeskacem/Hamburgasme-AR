@@ -19,6 +19,8 @@ final class RoomStage: NSObject, TableStage {
     func makeView() -> ARView {
         view.session.delegate = self
         view.scene.addAnchor(roomMesh.root)
+        // RoomMesh does this instead of RealityKit; see there why.
+        view.environment.sceneUnderstanding.options = []
         view.renderOptions.insert(.disableMotionBlur)
         view.renderOptions.insert(.disableDepthOfField)
         return view

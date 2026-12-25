@@ -47,9 +47,17 @@ jobs:
           if-no-files-found: error
 
   test:
-    name: Tests in the simulator
+    name: ${{ matrix.name }}
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Maths tests
+            suite: HamburgasmeCardsTests
+          - name: Tapping and dragging in the simulator
+            suite: HamburgasmeCardsUITests
     steps:
       - uses: actions/checkout@v7
       - name: Pick an iPhone simulator
@@ -63,14 +71,28 @@ jobs:
           set -o pipefail
           xcodebuild test -project HamburgasmeCards.xcodeproj -scheme HamburgasmeCards \
             -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath result.xcresult \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO | tee test.log | xcbeautify --renderer github-actions
+            -only-testing:${{ matrix.suite }} -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO | tee test.log | xcbeautify --renderer github-actions
       - name: Take the pictures out
         if: always()
-        run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures || true
+        run: |
+          xcrun xcresulttool export attachments --path result.xcresult --output-path pictures || exit 0
+          jq -r '.[].attachments[] | select(.exportedFileName | endswith(".png")) | [.exportedFileName, .suggestedHumanReadableName] | @tsv' \
+            pictures/manifest.json | while IFS=$'\t' read -r file name; do mv "pictures/$file" "pictures/$name"; done
+      # Small copies in the log, so that the screens can be looked at without downloading anything.
+      - name: Small pictures
+        if: always()
+        run: |
+          for picture in pictures/*.png; do
+            [ -e "$picture" ] || continue
+            sips -s format jpeg -s formatOptions 60 -Z 1100 "$picture" --out small.jpg > /dev/null
+            echo "PICTURE $(basename "$picture" .png | tr ' ' '-')"
+            base64 -i small.jpg -b 20000
+          done
+          echo "PICTURE end"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: simulator-pictures
+          name: results-${{ matrix.suite }}
           path: |
             ios/pictures
             ios/test.log

@@ -110,18 +110,21 @@ final class TableUITests: XCTestCase {
         screen(0.5, 0.5).tap()
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
         let before = cards[0]
-        app.pinch(withScale: 0.6, velocity: -1)
+        // The fingers start close together, on the table and not on the buttons.
+        app.pinch(withScale: 1.5, velocity: 1)
         sleep(1)
-        let smaller = cards[0]
-        XCTAssertLessThan(smaller.width, before.width)
-        XCTAssertEqual(smaller.width / smaller.height, 0.75, accuracy: 0.01)
-        XCTAssertEqual(smaller.thickness, before.thickness)
+        let bigger = cards[0]
+        XCTAssertGreaterThan(bigger.width, before.width)
+        XCTAssertEqual(bigger.width / bigger.height, 0.75, accuracy: 0.01)
+        XCTAssertEqual(bigger.thickness, before.thickness)
+        keep("9 pinched")
+        let yaw = bigger.yaw
         // Clockwise on the screen is clockwise on the table, seen from above.
         app.rotate(0.6, withVelocity: 1)
         sleep(1)
-        XCTAssertLessThan(cards[0].yaw, before.yaw - 0.1)
+        XCTAssertLessThan(cards[0].yaw, yaw - 0.1)
         tap("done")
-        keep("9 pinched and turned")
+        keep("10 turned")
     }
 
     func testNextSizeAndPhoto() {
@@ -132,7 +135,7 @@ final class TableUITests: XCTestCase {
         field.typeText("10.5")
         app.alerts.buttons["Set"].tap()
         sleep(1)
-        keep("10 next size")
+        keep("11 next size")
         tap("place")
         XCTAssertEqual(cards[0].width, 10.5)
         XCTAssertEqual(cards[0].height, 14)
@@ -143,6 +146,6 @@ final class TableUITests: XCTestCase {
         let allow = springboard.buttons["Allow"].firstMatch
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         XCTAssertTrue(app.staticTexts["Photo saved"].waitForExistence(timeout: 10))
-        keep("11 photo saved")
+        keep("12 photo saved")
     }
 }
