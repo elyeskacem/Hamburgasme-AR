@@ -29,7 +29,6 @@ const ui = {
 let session: ARSession | null = null
 let poster: PosterId = 'menu'
 let nextSize: Size = { ...DEFAULT_SIZE }
-let nextStanding = true
 /** The placed poster that was touched last; the start screen takes over its size. */
 let lastTouched: Panel | null = null
 let panels: Panel[] = []
@@ -76,18 +75,9 @@ function choose(id: PosterId) {
 
 const homePreview = posterPreview($('poster-preview'))
 
-const stance = document.querySelectorAll<HTMLButtonElement>('.stance button')
-for (const b of stance) {
-  b.addEventListener('click', () => {
-    nextStanding = b.dataset.standing === 'yes'
-    paintHome()
-  })
-}
-
 /** Everything on the start screen that shows the chosen poster or its size. */
 function paintHome() {
-  homePreview.show(poster, nextSize, nextStanding)
-  for (const b of stance) b.setAttribute('aria-checked', String((b.dataset.standing === 'yes') === nextStanding))
+  homePreview.show(poster, nextSize)
   paintQuickLook()
 }
 
@@ -188,11 +178,10 @@ function leave() {
       x: p.root.position.x, z: p.root.position.z, yaw: p.root.rotation.y,
     }))
   }
-  // What was set in the camera is what Apple AR and the next poster should use.
+  // The size set in the camera is what Apple AR and the next poster should use.
   const from = lastTouched ?? panels.at(-1)
   if (from) {
     nextSize = { ...from.size }
-    nextStanding = from.standing
     homeSize.set(nextSize)
     choose(from.poster)
   }
@@ -289,7 +278,6 @@ ui.place.addEventListener('click', async () => {
   if (session !== here) return
   const panel = new Panel(id, texture, nextSize)
   panel.showDimensions(ui.showDims.checked)
-  panel.setStanding(nextStanding)
   panel.root.position.copy(point).divideScalar(unit())
   // A hair higher each time, so overlapping posters don't flicker.
   panel.root.position.y += panels.length * 0.0004
@@ -540,8 +528,8 @@ async function openInAppleAR(button: HTMLButtonElement, layout: Placed[], card =
   }
 }
 
-/** One poster, exactly as the start screen shows it. */
-const onePoster = (): Placed[] => [{ poster, size: { ...nextSize }, standing: nextStanding, x: 0, z: 0, yaw: 0 }]
+/** One poster at the size on the start screen, lying flat on the table. */
+const onePoster = (): Placed[] => [{ poster, size: { ...nextSize }, standing: false, x: 0, z: 0, yaw: 0 }]
 
 ui.quicklook.addEventListener('click', () => openInAppleAR(ui.quicklook, onePoster()))
 ui.quicklookCheck.addEventListener('click', () => openInAppleAR(ui.quicklookCheck, onePoster(), true))

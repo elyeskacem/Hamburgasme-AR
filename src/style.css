@@ -47,16 +47,13 @@ h2 { margin: 0 0 0.4rem; font-size: 1rem; font-weight: 700; }
 .picker button[aria-checked='true'] { background: var(--bun); color: var(--ink); box-shadow: 0 0 0 3px var(--bun); }
 #home-picker button { display: flex; align-items: center; gap: 0.75rem; padding: 0; min-height: 3.6rem; }
 #home-picker img { height: 3.6rem; }
-.stance { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem; margin-top: -0.4rem; border-radius: 14px; background: var(--raised); }
-.stance button { min-height: 2.75rem; border-radius: 11px; background: none; font-weight: 700; font-size: 0.95rem; }
-.stance button[aria-checked='true'] { background: var(--bun); color: var(--ink); }
 
 /* The poster as a solid panel, drawn to scale */
 #poster-preview {
   position: relative; height: clamp(15rem, 40vh, 21rem); overflow: hidden; border-radius: 18px;
   background: #e9dccb; perspective: 1100px;
 }
-#poster-preview .solid { position: absolute; top: 47%; left: 50%; transform-style: preserve-3d; }
+#poster-preview .solid { position: absolute; top: 47%; left: 50%; transform-style: preserve-3d; transform: rotateX(-14deg) rotateY(-32deg); }
 #poster-preview .solid > * { position: absolute; left: 0; top: 0; }
 /* A thin edge can't hold its label, so the label starts at the edge and runs outward. */
 #poster-preview .along-t { justify-content: safe center; }
