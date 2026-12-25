@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0908" />
+    <meta name="description" content="Place the Hamburgasme posters on your table in AR, at their real size." />
+    <title>Hamburgasme AR</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="home">
+      <h1>Put a poster on your table</h1>
+
+      <section aria-labelledby="pick-title">
+        <h2 id="pick-title">Poster</h2>
+        <div class="picker" id="home-picker" role="radiogroup" aria-labelledby="pick-title"></div>
+      </section>
+
+      <section aria-labelledby="size-title">
+        <h2 id="size-title">Real size in cm</h2>
+        <div id="home-size"></div>
+      </section>
+
+      <div class="actions">
+        <button class="primary" id="start" type="button">Open the AR camera</button>
+        <button class="secondary" id="quicklook" type="button" hidden>View in Apple AR (uses LiDAR)</button>
+        <p class="hint" id="start-hint"></p>
+      </div>
+
+      <section id="gallery" aria-labelledby="gallery-title" hidden>
+        <h2 id="gallery-title">Your photos</h2>
+        <ul id="gallery-list"></ul>
+      </section>
+
+      <footer>
+        <p>
+          AR on iPhone uses the 8th Wall XR Engine by Niantic Spatial. Copyright © 2026 Niantic Spatial, Inc. All rights
+          reserved. It is used under the
+          <a href="./external/xr/LICENSE" target="_blank" rel="noopener">XR Engine License Agreement</a> and provided “as is”,
+          without warranties.
+        </p>
+      </footer>
+    </main>
+
+    <div id="ar" hidden>
+      <div id="view"></div>
+      <div id="stage"></div>
+      <div id="labels" aria-hidden="true"></div>
+      <div id="reticle" aria-hidden="true"></div>
+
+      <header class="top">
+        <button class="round" id="exit" type="button" aria-label="Close the camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        <div class="distance">
+          <strong id="distance">–</strong>
+          <span id="distance-to">to the table</span>
+        </div>
+        <button class="round shutter" id="shutter" type="button" aria-label="Take a photo"><i></i></button>
+      </header>
+
+      <p id="coach" role="status" hidden></p>
+      <p id="toast" role="status" hidden></p>
+
+      <div class="dock">
+        <div id="edit" hidden>
+          <div id="edit-size"></div>
+          <div class="row">
+            <button type="button" id="stand">Stand up</button>
+            <button type="button" id="all">Size for all</button>
+            <button type="button" id="remove" class="danger">Remove</button>
+          </div>
+          <button type="button" class="primary" id="done">Done</button>
+        </div>
+        <div id="add">
+          <div class="picker small" id="ar-picker" role="radiogroup" aria-label="Poster to place"></div>
+          <button type="button" class="primary" id="place" disabled>Place</button>
+        </div>
+        <p class="credit" id="credit">Powered by 8th Wall, Niantic Spatial</p>
+      </div>
+
+      <div id="preview" role="dialog" aria-label="Your photo" hidden>
+        <img id="preview-image" alt="Your photo with the posters" />
+        <div class="row">
+          <button type="button" id="preview-close">Back to camera</button>
+          <button type="button" class="primary" id="preview-save">Save photo</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
