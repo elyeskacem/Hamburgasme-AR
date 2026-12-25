@@ -85,7 +85,13 @@ ui.start.addEventListener('click', async () => {
   ui.startHint.textContent = ''
   ui.start.textContent = 'Opening the camera…'
   document.body.style.overflow = 'hidden'
+  ui.home.hidden = true
   ui.ar.hidden = false
+  ui.ar.classList.toggle('video', !canWebXR)
+  setText(ui.coach, 'Opening the camera…')
+  ui.coach.hidden = false
+  ui.place.disabled = true
+  select(null)
   const events = { onFrame, onEnd: leave }
   try {
     if (canWebXR) {
@@ -94,6 +100,7 @@ ui.start.addEventListener('click', async () => {
       } catch (e) {
         // A refusal is a refusal. Any other failure can still use the video engine.
         if (e instanceof ARError && e.kind === 'camera') throw e
+        ui.ar.classList.add('video')
         session = await startSlam(ui.view, events, simulated)
       }
     } else {
@@ -101,12 +108,10 @@ ui.start.addEventListener('click', async () => {
     }
     ui.ar.classList.toggle('video', !session.measured)
     ui.credit.hidden = session.measured
-    ui.home.hidden = true
-    ui.place.disabled = true
-    select(null)
     for (const id of POSTER_IDS) void posterTexture(id)
   } catch (e) {
     ui.ar.hidden = true
+    ui.home.hidden = false
     document.body.style.overflow = ''
     ui.startHint.textContent = explain(e)
   } finally {
@@ -130,8 +135,9 @@ function explain(e: unknown): string {
 }
 
 $('exit').addEventListener('click', () => {
-  const s = session
-  void s?.stop()
+  // Still opening: there is nothing to stop yet, so start afresh.
+  if (!session) return location.reload()
+  void session.stop()
   leave()
 })
 
@@ -201,7 +207,8 @@ function onFrame() {
   for (const p of panels) {
     const label = labels.get(p)!
     const away = p.centre(spot).distanceTo(cameraAt)
-    spot.project(camera)
+    // On the top edge, so it never covers the QR code.
+    p.topEdge(spot).project(camera)
     const visible = spot.z > -1 && spot.z < 1 && Math.abs(spot.x) < 1.1 && Math.abs(spot.y) < 1.1
     label.hidden = !visible
     if (!visible) continue
@@ -228,6 +235,8 @@ ui.place.addEventListener('click', async () => {
   if (session !== here) return
   const panel = new Panel(id, texture, nextSize)
   panel.root.position.copy(point)
+  // A hair higher each time, so overlapping posters don't flicker.
+  panel.root.position.y += panels.length * 0.0004
   // Turned so that it reads the right way up from where the phone is.
   cameraAt.setFromMatrixPosition(here.camera.matrixWorld)
   panel.root.rotation.y = Math.atan2(cameraAt.x - point.x, cameraAt.z - point.z)

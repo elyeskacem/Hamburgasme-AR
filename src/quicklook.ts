@@ -49,6 +49,7 @@ export function openQuickLook(usdz: Blob) {
   const url = URL.createObjectURL(usdz)
   const link = document.createElement('a')
   link.rel = 'ar'
+  link.download = 'hamburgasme.usdz'
   link.href = `${url}#allowsContentScaling=0`
   // Safari only opens the viewer directly when the link holds an image.
   link.append(document.createElement('img'))

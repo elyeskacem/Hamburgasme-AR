@@ -133,6 +133,10 @@ export class Panel {
     return this.face.getWorldPosition(target)
   }
 
+  topEdge(target: THREE.Vector3): THREE.Vector3 {
+    return this.face.localToWorld(target.set(0, 0.5, 0))
+  }
+
   private layout() {
     const w = this.size.w / 100
     const h = this.size.h / 100
