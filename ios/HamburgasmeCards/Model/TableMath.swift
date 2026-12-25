@@ -37,8 +37,10 @@ struct Footprint {
 
     /// Separating-axis test for two turned rectangles. Cards that only touch don't overlap.
     func overlaps(_ other: Footprint, gap: Float = 0) -> Bool {
-        let mine = axes, theirs = other.axes
         let between = other.centre - centre
+        // Most cards are far apart, and that is quick to see.
+        guard length(between) < length(half) + length(other.half) + gap * 1.5 else { return false }
+        let mine = axes, theirs = other.axes
         for axis in [mine.right, mine.down, theirs.right, theirs.down] {
             let reach = Self.reach(self, along: axis) + Self.reach(other, along: axis) + gap
             if abs(dot(between, axis)) >= reach - 1e-5 { return false }

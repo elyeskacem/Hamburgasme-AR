@@ -54,7 +54,7 @@ final class RoomMesh {
     }
 
     private func same(_ a: [Float], _ b: [Float]) -> Bool {
-        a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 0.01 }
+        a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 0.012 }
     }
 
     private func show(_ descriptor: MeshDescriptor?, for anchor: ARMeshAnchor) {

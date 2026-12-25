@@ -48,6 +48,8 @@ final class TableController: NSObject, ObservableObject {
     private var updates: Cancellable?
     private var frames = 0
 
+    private var lastLanding: (aim: SIMD3<Float>, yaw: Float, size: CardSize, cards: [Card], point: SIMD3<Float>)?
+
     private var dragged: Card.ID?
     private var dragOffset = SIMD2<Float>.zero
     private var pinchStart: CardSize?
@@ -216,9 +218,16 @@ final class TableController: NSObject, ObservableObject {
         }
     }
 
-    /// Where the next card will land.
+    /// Where the next card will land. Worked out again only when something moved.
     private func landing() -> (point: SIMD3<Float>, yaw: Float)? {
-        aim().map { (free($0.point, size: nextSize, yaw: $0.yaw), $0.yaw) }
+        guard let aim = aim() else { return nil }
+        if let last = lastLanding, simd_distance(last.aim, aim.point) < 0.002, abs(last.yaw - aim.yaw) < 0.005,
+           last.size == nextSize, last.cards == cards {
+            return (last.point, last.yaw)
+        }
+        let point = free(aim.point, size: nextSize, yaw: aim.yaw)
+        lastLanding = (aim.point, aim.yaw, nextSize, cards, point)
+        return (point, aim.yaw)
     }
 
     /// The place behind the dot, and the turn that lets the person read a card there.

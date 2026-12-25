@@ -204,8 +204,8 @@ struct TableScreen: View {
                     Text(table.nextSize.text.replacingOccurrences(of: " × ", with: "×"))
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.8)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 72)
