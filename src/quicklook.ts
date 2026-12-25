@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js'
-import { Dimensions } from './dimensions'
+import { Dimensions, Tag, type InnerTags } from './dimensions'
 import { POSTERS, posterTexture, type PosterId, type Size } from './panels'
 
 /** One poster of a layout, in metres and radians on the table. */
@@ -11,6 +11,8 @@ export interface Placed {
   x: number
   z: number
   yaw: number
+  /** Size tags on the edges that face the middle of a table. */
+  tags?: InnerTags
 }
 
 /** A bank card's size is the same everywhere: 8.56 x 5.40 cm. */
@@ -69,6 +71,46 @@ export interface UsdzOptions {
   dimensions: boolean
   /** Lay a bank-card frame in front, to check the size against a real one. */
   card?: boolean
+  /** Outline a table of this size in metres around the posters in its corners. */
+  table?: { long: number; short: number }
+}
+
+/** The table's edge between the corner posters, with its length written along it. The posters' own edges mark the corners. */
+function tableOutline({ long, short }: { long: number; short: number }, poster: Size, tags: boolean): THREE.Object3D {
+  const line = 0.004
+  const lift = 0.002
+  const w = poster.w / 100
+  const h = poster.h / 100
+  const paint = new THREE.MeshStandardMaterial({ color: new THREE.Color('#e51f27').convertSRGBToLinear(), roughness: 0.9 })
+  const outline = new THREE.Group()
+  const across = long - 2 * w
+  const up = short - 2 * h
+  const strip = (sx: number, sz: number, x: number, z: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, lift, sz), paint)
+    mesh.position.set(x, lift / 2, z)
+    outline.add(mesh)
+  }
+  for (const side of [-1, 1]) {
+    if (across > 0.001) strip(across, line, 0, side * (short - line) * 0.5)
+    if (up > 0.001) strip(line, up, side * (long - line) * 0.5, 0)
+  }
+  if (tags) {
+    const text = Math.min(0.05, Math.max(0.015, long * 0.03))
+    const write = (metres: number, free: number, turned: boolean) => {
+      const tag = new Tag(true)
+      tag.write(`${metres} m`)
+      // Leaves space for the posters' own tags on both sides.
+      if (text * tag.ratio + 4 * text > free) return
+      tag.mesh.scale.set(text * tag.ratio, text, 1)
+      tag.mesh.rotation.set(-Math.PI / 2, 0, turned ? Math.PI / 2 : 0)
+      const inset = line + text * 0.75
+      tag.mesh.position.set(turned ? -long / 2 + inset : 0, lift, turned ? 0 : short / 2 - inset)
+      outline.add(tag.mesh)
+    }
+    write(long, across, false)
+    write(short, up, true)
+  }
+  return outline
 }
 
 /** Builds the layout as a USDZ file at true size, with its middle at the origin. */
@@ -92,7 +134,7 @@ export async function buildUsdz(layout: Placed[], options: UsdzOptions): Promise
     tilt.add(body, face)
     if (options.dimensions) {
       const dimensions = new Dimensions(true)
-      dimensions.set(p.size, p.standing)
+      dimensions.set(p.size, p.standing, p.tags)
       tilt.add(dimensions.group)
     }
     tilt.rotation.x = p.standing ? 0 : -Math.PI / 2
@@ -109,6 +151,7 @@ export async function buildUsdz(layout: Placed[], options: UsdzOptions): Promise
     card.position.z = front + 0.03 + CARD.h / 2
     scene.add(card)
   }
+  if (options.table) scene.add(tableOutline(options.table, layout[0].size, options.dimensions))
   const data = await new USDZExporter().parseAsync(flatten(scene), { quickLookCompatible: true, maxTextureSize: 2048 })
   return new Blob([data as Uint8Array<ArrayBuffer>], { type: 'model/vnd.usdz+zip' })
 }

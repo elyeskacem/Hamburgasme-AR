@@ -81,7 +81,7 @@ export function sizeControls(holder: HTMLElement, onChange: (size: Size) => void
   }
 }
 
-function stepButton(text: string, label: string, act: () => void): HTMLButtonElement {
+export function stepButton(text: string, label: string, act: () => void): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
   button.textContent = text

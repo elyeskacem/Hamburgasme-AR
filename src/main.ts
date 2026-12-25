@@ -6,7 +6,8 @@ import { attachGestures } from './gestures'
 import { DEFAULT_SIZE, Panel, POSTERS, POSTER_IDS, posterTexture, type PosterId, type Size } from './panels'
 import { isIOS, makePhoto, savePhoto, type Photo } from './photos'
 import { posterPreview } from './preview'
-import type { Placed } from './quicklook'
+import type { Placed, UsdzOptions } from './quicklook'
+import { cornerLayout, drawTable, tableControls, tooSmall, type Table } from './table'
 import { Ruler, RULERS, type RulerId } from './ruler'
 import { ARError, type ARSession } from './session'
 import { loadEngine, startSlam } from './session-slam'
@@ -18,7 +19,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const ui = {
   home: $('home'), ar: $('ar'), view: $('view'), stage: $('stage'), labels: $('labels'), reticle: $('reticle'),
   start: $<HTMLButtonElement>('start'), startHint: $('start-hint'), quicklook: $<HTMLButtonElement>('quicklook'),
-  quicklookAll: $<HTMLButtonElement>('quicklook-all'), quicklookCheck: $<HTMLButtonElement>('quicklook-check'), quicklookHint: $('quicklook-hint'), showDims: $<HTMLInputElement>('show-dims'),
+  quicklookAll: $<HTMLButtonElement>('quicklook-all'), quicklookCheck: $<HTMLButtonElement>('quicklook-check'), quicklookHint: $('quicklook-hint'),
+  table: $('table'), tableDrawing: $('table-drawing'), tableHint: $('table-hint'), tableOpen: $<HTMLButtonElement>('table-open'), showDims: $<HTMLInputElement>('show-dims'),
   distance: $('distance'), distanceTo: $('distance-to'), coach: $('coach'), toast: $('toast'),
   add: $('add'), edit: $('edit'), place: $<HTMLButtonElement>('place'), stand: $('stand'), credit: $('credit'),
   scale: $('scale'), rescale: $('rescale'), rulerPicker: $('ruler-picker'), rulerDone: $<HTMLButtonElement>('ruler-done'),
@@ -506,18 +508,19 @@ function paintQuickLook() {
   if (!quickLookSupported) return
   ui.quicklook.hidden = false
   ui.quicklook.textContent = `Open this ${POSTERS[poster].name} poster in Apple AR, ${sizeText(nextSize)}`
-  ui.quicklookCheck.hidden = ui.quicklookHint.hidden = false
+  ui.quicklookCheck.hidden = ui.quicklookHint.hidden = ui.table.hidden = false
+  paintTable()
   ui.quicklookAll.hidden = lastLayout.length < 2
   ui.quicklookAll.textContent = `Open my last ${lastLayout.length} placed posters in Apple AR`
 }
 
-async function openInAppleAR(button: HTMLButtonElement, layout: Placed[], card = false) {
+async function openInAppleAR(button: HTMLButtonElement, layout: Placed[], extra: Pick<UsdzOptions, 'card' | 'table'> = {}) {
   const label = button.textContent
   button.disabled = true
   button.textContent = 'Preparing…'
   try {
     const { buildUsdz, openQuickLook } = await import('./quicklook')
-    openQuickLook(await buildUsdz(layout, { dimensions: ui.showDims.checked, card }))
+    openQuickLook(await buildUsdz(layout, { dimensions: ui.showDims.checked, ...extra }))
   } catch (e) {
     console.error(e)
     ui.startHint.textContent = 'Apple’s viewer could not open. Try again.'
@@ -532,8 +535,28 @@ async function openInAppleAR(button: HTMLButtonElement, layout: Placed[], card =
 const onePoster = (): Placed[] => [{ poster, size: { ...nextSize }, standing: false, x: 0, z: 0, yaw: 0 }]
 
 ui.quicklook.addEventListener('click', () => openInAppleAR(ui.quicklook, onePoster()))
-ui.quicklookCheck.addEventListener('click', () => openInAppleAR(ui.quicklookCheck, onePoster(), true))
+ui.quicklookCheck.addEventListener('click', () => openInAppleAR(ui.quicklookCheck, onePoster(), { card: true }))
 ui.quicklookAll.addEventListener('click', () => openInAppleAR(ui.quicklookAll, lastLayout))
+
+// A poster in each corner of a table.
+const table: Table = { length: 1.2, width: 0.8 }
+
+function paintTable() {
+  const corners = cornerLayout(table, nextSize)
+  drawTable(ui.tableDrawing, corners)
+  ui.tableHint.classList.toggle('bad', !corners.fits)
+  ui.tableHint.textContent = corners.fits
+    ? `2 Menu and 2 Game posters, each ${sizeText(nextSize)}. To change them, use the sizes at the top.`
+    : tooSmall(nextSize)
+  ui.tableOpen.disabled = !corners.fits
+  ui.tableOpen.textContent = `Open this ${corners.long} × ${corners.short} m table in Apple AR`
+}
+
+tableControls($('table-size'), table, paintTable)
+ui.tableOpen.addEventListener('click', () => {
+  const corners = cornerLayout(table, nextSize)
+  if (corners.fits) void openInAppleAR(ui.tableOpen, corners.posters, { table: corners })
+})
 
 // ---------------------------------------------------------------- small things
 
