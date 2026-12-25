@@ -1,0 +1,77 @@
+name: Build the iPhone cards app
+
+on:
+  push:
+    branches: [ios-lidar]
+    paths:
+      - ios/**
+      - .github/workflows/ios-cards.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-cards-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ios
+
+jobs:
+  app:
+    name: Installable app
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile for the iPhone, without signing
+        run: |
+          set -o pipefail
+          xcodebuild build -project HamburgasmeCards.xcodeproj -scheme HamburgasmeCards \
+            -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tee build.log | xcbeautify --renderer github-actions
+      - name: Pack the .ipa
+        run: |
+          app=build/Build/Products/Release-iphoneos/HamburgasmeCards.app
+          lipo -info "$app/HamburgasmeCards"
+          plutil -p "$app/Info.plist"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry HamburgasmeCards.ipa Payload
+          ls -l HamburgasmeCards.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ios/HamburgasmeCards.ipa
+          archive: false
+          if-no-files-found: error
+
+  test:
+    name: Tests in the simulator
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pick an iPhone simulator
+        run: |
+          xcodebuild -version
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse | .[] | select(.key | contains("iOS")) | .value[] | select(.name | test("iPhone.*Pro$"))][0].udid')
+          xcrun simctl list devices available | grep "$id"
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+      - name: Run the tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project HamburgasmeCards.xcodeproj -scheme HamburgasmeCards \
+            -destination "id=$SIMULATOR" -derivedDataPath build -resultBundlePath result.xcresult \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO | tee test.log | xcbeautify --renderer github-actions
+      - name: Take the pictures out
+        if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path pictures || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: simulator-pictures
+          path: |
+            ios/pictures
+            ios/test.log
+          if-no-files-found: ignore
