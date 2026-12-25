@@ -123,8 +123,7 @@ export async function startSlam(holder: HTMLElement, events: SessionEvents, simu
       },
     ])
     let current: ARSession | undefined
-    const { ANY, MOBILE } = XR8.XrConfig.device()
-    XR8.run({ canvas, allowedDevices: simulated ? ANY : MOBILE })
+    XR8.run({ canvas, allowedDevices: XR8.XrConfig.device().MOBILE })
   })
 }
 

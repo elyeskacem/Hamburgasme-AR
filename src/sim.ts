@@ -95,7 +95,24 @@ function film(start: number): HTMLCanvasElement {
   return canvas
 }
 
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+
+/** The engine only uses the camera on phones, so the browser has to look like one. */
+function lookLikeAnIPhone() {
+  const say = (name: string, value: unknown) => Object.defineProperty(navigator, name, { get: () => value, configurable: true })
+  say('userAgent', IPHONE)
+  say('platform', 'iPhone')
+  say('vendor', 'Apple Computer, Inc.')
+  say('maxTouchPoints', 5)
+  say('userAgentData', undefined)
+  const granted = async () => 'granted'
+  Object.assign(DeviceMotionEvent, { requestPermission: granted })
+  Object.assign(DeviceOrientationEvent, { requestPermission: granted })
+}
+
 export function pretendToBeAPhone() {
+  lookLikeAnIPhone()
   const start = performance.now()
   let canvas: HTMLCanvasElement | undefined
   navigator.mediaDevices.getUserMedia = async () => (canvas ??= film(start)).captureStream(30)
@@ -103,7 +120,8 @@ export function pretendToBeAPhone() {
   const c = Math.cos(PITCH)
   const s = Math.sin(PITCH)
   const axes: Vec[] = [[1, 0, 0], [0, c, -s], [0, s, c]]
-  const local = (v: Vec) => ({ x: dot(v, axes[0]), y: dot(v, axes[1]), z: dot(v, axes[2]) })
+  // iPhones report acceleration with the opposite sign to the web standard.
+  const local = (v: Vec) => ({ x: -dot(v, axes[0]), y: -dot(v, axes[1]), z: -dot(v, axes[2]) })
   setInterval(() => {
     const { acc } = motion(performance.now() - start)
     window.dispatchEvent(
