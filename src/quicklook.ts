@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js'
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'three/examples/jsm/libs/fflate.module.js'
 import { Dimensions } from './dimensions'
 import { POSTERS, posterTexture, type PosterId, type Size } from './panels'
 
@@ -71,8 +72,8 @@ export interface UsdzOptions {
   card?: boolean
 }
 
-/** Builds the layout as a USDZ file at true size, with its middle at the origin. */
-export async function buildUsdz(layout: Placed[], options: UsdzOptions): Promise<Blob> {
+/** The layout at true size in plain metres, with its middle at the origin. */
+async function buildScene(layout: Placed[], options: UsdzOptions): Promise<THREE.Scene> {
   const cx = layout.reduce((s, p) => s + p.x, 0) / layout.length
   const cz = layout.reduce((s, p) => s + p.z, 0) / layout.length
   const scene = new THREE.Scene()
@@ -109,8 +110,116 @@ export async function buildUsdz(layout: Placed[], options: UsdzOptions): Promise
     card.position.z = front + 0.03 + CARD.h / 2
     scene.add(card)
   }
-  const data = await new USDZExporter().parseAsync(flatten(scene), { quickLookCompatible: true, maxTextureSize: 2048 })
-  return new Blob([data as Uint8Array<ArrayBuffer>], { type: 'model/vnd.usdz+zip' })
+  return flatten(scene)
+}
+
+const exportScene = (scene: THREE.Scene, includeAnchoringProperties = true) =>
+  new USDZExporter().parseAsync(scene, { quickLookCompatible: true, maxTextureSize: 2048, includeAnchoringProperties })
+
+const usdzBlob = (data: Uint8Array) => new Blob([data as Uint8Array<ArrayBuffer>], { type: 'model/vnd.usdz+zip' })
+
+/** Builds the layout as a USDZ file. */
+export async function buildUsdz(layout: Placed[], options: UsdzOptions): Promise<Blob> {
+  return usdzBlob(await exportScene(await buildScene(layout, options)))
+}
+
+/** Packs files the way USDZ asks for: not compressed, each file's data starting on a multiple of 64 bytes. */
+function pack(files: [name: string, data: Uint8Array][]): Uint8Array {
+  const entries: Zippable = {}
+  let at = 0
+  for (const [name, data] of files) {
+    // A local header is 30 bytes, then the name, then an extra field with a 4-byte header.
+    const start = at + 30 + strToU8(name).length + 4
+    const padding = (64 - (start % 64)) % 64
+    entries[name] = [data as Uint8Array<ArrayBuffer>, { level: 0, extra: { 0x1986: new Uint8Array(padding) } }]
+    at = start + padding + data.length
+  }
+  return zipSync(entries, { level: 0 })
+}
+
+/** A scene as a plain model that another file can hold. */
+async function buildPart(scene: THREE.Scene): Promise<Uint8Array> {
+  const files = unzipSync(await exportScene(scene, false))
+  const model = 'model.usda'
+  const usda = strFromU8(files[model])
+    // Only the outer file is a scene; viewers don't support scenes inside scenes.
+    .replace(/^\s*(kind = "sceneLibrary"|(string )?sceneName = .*|bool preliminary_collidesWithEnvironment = .*)\n/gm, '')
+    // A file that refers to this one only gets what is inside "Root", so the materials move in there.
+    .replace(/\n}\s*\ndef "Materials"/, '\n\ndef "Materials"')
+    .replaceAll('</Materials/', '</Root/Materials/')
+  // The first file in the package is the one that viewers open.
+  return pack([[model, strToU8(`${usda.trimEnd()}\n}\n`)], ...Object.entries(files).filter(([name]) => name !== model)])
+}
+
+/**
+ * Two ways to pack posters so that Apple's viewer may let each one be moved alone.
+ * - `library`: what Apple's own usdzcreateassetlib tool writes. The list of files is in the
+ *   layer data, and a variant set shows one model to viewers that don't know the list.
+ * - `list`: the same list, but both posters are simply in the scene. Newer viewers show a
+ *   variant set as a choice between models, and this file gives them nothing to choose.
+ */
+export type SeparateKind = 'library' | 'list'
+
+/** Puts one of each poster in a file, lying flat, all at the same size. */
+export async function buildSeparateUsdz(posters: PosterId[], size: Size, kind: SeparateKind, dimensions: boolean): Promise<Blob> {
+  const parts: [string, Uint8Array][] = []
+  const layout: { poster: PosterId; x: number }[] = []
+  let right = 0
+  for (const poster of posters) {
+    const scene = await buildScene([{ poster, size, standing: false, x: 0, z: 0, yaw: 0 }], { dimensions })
+    const { min, max } = new THREE.Box3().setFromObject(scene)
+    // Side by side with the size tags included, 4 cm apart.
+    const x = right - min.x
+    right = x + max.x + 0.04
+    layout.push({ poster, x })
+    parts.push([`${poster}.usdz`, await buildPart(scene)])
+  }
+  const middle = (right - 0.04) / 2
+  const head = `#usda 1.0
+(
+    customLayerData = {
+        asset[] assetLibrary = [${parts.map(([name]) => `@${name}@`).join(', ')}]
+    }
+    defaultPrim = "Object"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+`
+  const usda =
+    kind === 'library'
+      ? `${head}
+def Xform "Object" (
+    variants = {
+        string Assets = "${layout[0].poster}"
+    }
+    prepend variantSets = "Assets"
+)
+{
+    variantSet "Assets" = {
+${layout.map((p) => `        "${p.poster}" (
+            prepend references = @${p.poster}.usdz@
+        ) {
+        }`).join('\n')}
+    }
+}
+`
+      : `${head}
+def Xform "Object"
+{
+${layout
+  .map(
+    (p) => `    def Xform "${p.poster}" (
+        prepend references = @${p.poster}.usdz@
+    )
+    {
+        double3 xformOp:translate = (${(p.x - middle).toFixed(4)}, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }`,
+  )
+  .join('\n')}
+}
+`
+  return usdzBlob(pack([['posters.usda', strToU8(usda)], ...parts]))
 }
 
 /** Opens Apple's viewer. Scaling is off there, so the centimetres stay true. */

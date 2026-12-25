@@ -6,7 +6,7 @@ import { attachGestures } from './gestures'
 import { DEFAULT_SIZE, Panel, POSTERS, POSTER_IDS, posterTexture, type PosterId, type Size } from './panels'
 import { isIOS, makePhoto, savePhoto, type Photo } from './photos'
 import { posterPreview } from './preview'
-import type { Placed } from './quicklook'
+import type { Placed, SeparateKind } from './quicklook'
 import { Ruler, RULERS, type RulerId } from './ruler'
 import { ARError, type ARSession } from './session'
 import { loadEngine, startSlam } from './session-slam'
@@ -18,7 +18,8 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const ui = {
   home: $('home'), ar: $('ar'), view: $('view'), stage: $('stage'), labels: $('labels'), reticle: $('reticle'),
   start: $<HTMLButtonElement>('start'), startHint: $('start-hint'), quicklook: $<HTMLButtonElement>('quicklook'),
-  quicklookAll: $<HTMLButtonElement>('quicklook-all'), quicklookCheck: $<HTMLButtonElement>('quicklook-check'), quicklookHint: $('quicklook-hint'), showDims: $<HTMLInputElement>('show-dims'),
+  quicklookAll: $<HTMLButtonElement>('quicklook-all'), quicklookCheck: $<HTMLButtonElement>('quicklook-check'), quicklookHint: $('quicklook-hint'),
+  separate: $('separate'), separateA: $<HTMLButtonElement>('separate-a'), separateB: $<HTMLButtonElement>('separate-b'), showDims: $<HTMLInputElement>('show-dims'),
   distance: $('distance'), distanceTo: $('distance-to'), coach: $('coach'), toast: $('toast'),
   add: $('add'), edit: $('edit'), place: $<HTMLButtonElement>('place'), stand: $('stand'), credit: $('credit'),
   scale: $('scale'), rescale: $('rescale'), rulerPicker: $('ruler-picker'), rulerDone: $<HTMLButtonElement>('ruler-done'),
@@ -506,18 +507,18 @@ function paintQuickLook() {
   if (!quickLookSupported) return
   ui.quicklook.hidden = false
   ui.quicklook.textContent = `Open this ${POSTERS[poster].name} poster in Apple AR, ${sizeText(nextSize)}`
-  ui.quicklookCheck.hidden = ui.quicklookHint.hidden = false
+  ui.quicklookCheck.hidden = ui.quicklookHint.hidden = ui.separate.hidden = false
   ui.quicklookAll.hidden = lastLayout.length < 2
   ui.quicklookAll.textContent = `Open my last ${lastLayout.length} placed posters in Apple AR`
 }
 
-async function openInAppleAR(button: HTMLButtonElement, layout: Placed[], card = false) {
+async function openInAppleAR(button: HTMLButtonElement, build: (kit: typeof import('./quicklook')) => Promise<Blob>) {
   const label = button.textContent
   button.disabled = true
   button.textContent = 'Preparing…'
   try {
-    const { buildUsdz, openQuickLook } = await import('./quicklook')
-    openQuickLook(await buildUsdz(layout, { dimensions: ui.showDims.checked, card }))
+    const kit = await import('./quicklook')
+    kit.openQuickLook(await build(kit))
   } catch (e) {
     console.error(e)
     ui.startHint.textContent = 'Apple’s viewer could not open. Try again.'
@@ -531,9 +532,21 @@ async function openInAppleAR(button: HTMLButtonElement, layout: Placed[], card =
 /** One poster at the size on the start screen, lying flat on the table. */
 const onePoster = (): Placed[] => [{ poster, size: { ...nextSize }, standing: false, x: 0, z: 0, yaw: 0 }]
 
-ui.quicklook.addEventListener('click', () => openInAppleAR(ui.quicklook, onePoster()))
-ui.quicklookCheck.addEventListener('click', () => openInAppleAR(ui.quicklookCheck, onePoster(), true))
-ui.quicklookAll.addEventListener('click', () => openInAppleAR(ui.quicklookAll, lastLayout))
+const opens = (button: HTMLButtonElement, layout: () => Placed[], card = false) =>
+  button.addEventListener('click', () =>
+    openInAppleAR(button, (kit) => kit.buildUsdz(layout(), { dimensions: ui.showDims.checked, card })),
+  )
+opens(ui.quicklook, onePoster)
+opens(ui.quicklookCheck, onePoster, true)
+opens(ui.quicklookAll, () => lastLayout)
+
+// Whether Apple's viewer lets each poster move alone depends on the iOS version, so there are two files to try.
+const opensSeparate = (button: HTMLButtonElement, kind: SeparateKind) =>
+  button.addEventListener('click', () =>
+    openInAppleAR(button, (kit) => kit.buildSeparateUsdz(['menu', 'game'], { ...nextSize }, kind, ui.showDims.checked)),
+  )
+opensSeparate(ui.separateA, 'library')
+opensSeparate(ui.separateB, 'list')
 
 // ---------------------------------------------------------------- small things
 
