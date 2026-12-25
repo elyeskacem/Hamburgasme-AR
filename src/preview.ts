@@ -1,4 +1,4 @@
-import { POSTERS, type PosterId, type Size } from './panels'
+import { DEFAULT_SIZE, POSTERS, type PosterId, type Size } from './panels'
 
 /** Turn and tilt of the drawing, in radians. */
 const TURN = (32 * Math.PI) / 180
@@ -35,7 +35,7 @@ export function posterPreview(stage: HTMLElement) {
   const card = find('.card')
 
   let poster: PosterId = 'menu'
-  let size: Size = { w: 21, h: 28, t: 0.5 }
+  let size: Size = { ...DEFAULT_SIZE }
 
   const box = (el: HTMLElement, w: number, h: number, transform: string) => {
     el.style.width = `${w}px`

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Size } from './panels'
+import type { Dim, Size } from './panels'
 
 const RED = '#e51f27'
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
@@ -55,7 +55,7 @@ class Tag {
 export class Dimensions {
   readonly group = new THREE.Group()
   private readonly bars: THREE.Mesh[] = []
-  private readonly tags: Record<keyof Size, Tag>
+  private readonly tags: Record<Dim, Tag>
 
   /** `lit` is for Apple's viewer, which only knows lit materials. */
   constructor(lit = false) {

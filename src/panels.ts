@@ -9,6 +9,8 @@ export interface Size {
   w: number
   h: number
   t: number
+  /** Exact width / height. Locked resizing works from this, so rounding never adds up. */
+  ratio: number
 }
 
 export const POSTERS: Record<PosterId, { name: string; image: string; thumb: string; side: number }> = {
@@ -19,9 +21,11 @@ export const POSTERS: Record<PosterId, { name: string; image: string; thumb: str
 export const POSTER_IDS = Object.keys(POSTERS) as PosterId[]
 
 /** The artwork is 2480 x 3307 px, which is 21 x 28 cm at 300 dpi. */
-export const DEFAULT_SIZE: Size = { w: 21, h: 28, t: 0.5 }
+export const DEFAULT_SIZE: Size = { w: 21, h: 28, t: 0.5, ratio: 21 / 28 }
 
-export const LIMITS: Record<keyof Size, { min: number; max: number; step: number }> = {
+export type Dim = 'w' | 'h' | 't'
+
+export const LIMITS: Record<Dim, { min: number; max: number; step: number }> = {
   w: { min: 3, max: 200, step: 0.5 },
   h: { min: 3, max: 200, step: 0.5 },
   t: { min: 0.1, max: 30, step: 0.1 },
@@ -29,18 +33,24 @@ export const LIMITS: Record<keyof Size, { min: number; max: number; step: number
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
-export function clampDim(key: keyof Size, value: number): number {
+export function clampDim(key: Dim, value: number): number {
   const { min, max } = LIMITS[key]
   return round1(Math.min(max, Math.max(min, value)))
 }
 
-/** Scales width and height together and keeps both inside their limits. */
-export function scaleFace(size: Size, factor: number): Size {
-  const lo = Math.max(LIMITS.w.min / size.w, LIMITS.h.min / size.h)
-  const hi = Math.min(LIMITS.w.max / size.w, LIMITS.h.max / size.h)
-  const f = Math.min(hi, Math.max(lo, factor))
-  return { w: round1(size.w * f), h: round1(size.h * f), t: size.t }
+/** Sets one side and works the other out from the exact proportions, both inside their limits. */
+export function resizeLocked(size: Size, key: 'w' | 'h', value: number): Size {
+  const { ratio, t } = size
+  if (key === 'w') {
+    const w = Math.min(LIMITS.w.max, LIMITS.h.max * ratio, Math.max(LIMITS.w.min, LIMITS.h.min * ratio, value))
+    return { w: round1(w), h: round1(round1(w) / ratio), t, ratio }
+  }
+  const h = Math.min(LIMITS.h.max, LIMITS.w.max / ratio, Math.max(LIMITS.h.min, LIMITS.w.min / ratio, value))
+  return { w: round1(round1(h) * ratio), h: round1(h), t, ratio }
 }
+
+/** Scales width and height together. */
+export const scaleFace = (size: Size, factor: number): Size => resizeLocked(size, 'w', size.w * factor)
 
 // Colours go straight from the artwork to the screen with no conversion.
 THREE.ColorManagement.enabled = false
