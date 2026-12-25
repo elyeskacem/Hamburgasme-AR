@@ -18,7 +18,7 @@ Live: https://elyeskacem.github.io/Hamburgasme-AR/
 | --- | --- | --- |
 | Android with ARCore, in Chrome | WebXR, the phone's own AR | Measured by the phone |
 | iPhone, and other Android phones | 8th Wall engine, in the page | True after a 10-second step: fit a frame over a bank-size card or an A4 sheet. A guess, shown with ≈, if you skip it |
-| iPhone, “Open in Apple AR” | Apple AR Quick Look | True size, uses LiDAR on iPhones that have it, no distance shown. “Check the size” adds a frame that a real bank card should fit in. The two test buttons open both posters in one file, to try moving each one alone |
+| iPhone, “Open in Apple AR” | Apple AR Quick Look | True size, uses LiDAR on iPhones that have it, no distance shown. “Check the size” adds a frame that a real bank card should fit in |
 
 Safari does not let web pages use LiDAR, so the live distance on iPhone cannot come from it.
 
