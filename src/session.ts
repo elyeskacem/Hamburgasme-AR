@@ -22,6 +22,8 @@ export interface ARSession {
 
 export interface SessionEvents {
   onFrame(): void
+  /** The camera stopped for a moment. The engine may come back with another scale. */
+  onInterrupted(): void
   /** The session ended by itself, for instance with the phone's back button. */
   onEnd(): void
 }

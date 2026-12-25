@@ -98,7 +98,7 @@ ui.start.addEventListener('click', async () => {
   ui.coach.hidden = false
   ui.place.disabled = true
   select(null)
-  const events = { onFrame, onEnd: leave }
+  const events = { onFrame, onInterrupted, onEnd: leave }
   try {
     if (canWebXR) {
       try {
@@ -379,6 +379,12 @@ ui.rulerDone.addEventListener('click', () => {
   endScale()
   toast('Scale set. Centimetres are now true on this table.')
 })
+
+function onInterrupted() {
+  if (!scaleKnown || ruler) return
+  scaleKnown = false
+  toast('The camera was interrupted, so centimetres may be off. Tap “Set the scale again”.', 6000)
+}
 
 $('ruler-skip').addEventListener('click', endScale)
 ui.rescale.addEventListener('click', startScale)

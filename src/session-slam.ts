@@ -46,6 +46,9 @@ async function askForMotion(): Promise<void> {
 /** The engine starts by taking the phone to be this high above the table, until the scale is set. */
 const GUESSED_HEIGHT = 0.4
 
+/** A pause in the picture this long, in ms, can throw the engine's scale off. */
+const LONG_GAP = 700
+
 /** iPhone, and Android phones without ARCore: movement is worked out from the video. */
 export async function startSlam(holder: HTMLElement, events: SessionEvents, simulated = false): Promise<ARSession> {
   // Must come first, while the tap still counts.
@@ -66,11 +69,15 @@ export async function startSlam(holder: HTMLElement, events: SessionEvents, simu
   fit()
   holder.append(canvas)
 
+  // Another app, a call or the share sheet: stop cleanly instead of losing track.
+  const onVisibility = () => (document.hidden ? XR8.pause() : XR8.resume())
+
   let stopped = false
   const cleanUp = () => {
     if (stopped) return
     stopped = true
     window.removeEventListener('resize', fit)
+    document.removeEventListener('visibilitychange', onVisibility)
     XR8.stop()
     XR8.clearCameraPipelineModules()
     canvas.remove()
@@ -78,6 +85,7 @@ export async function startSlam(holder: HTMLElement, events: SessionEvents, simu
 
   return new Promise<ARSession>((resolve, reject) => {
     let started = false
+    let lastFrame = 0
     const fail = (error: ARError) => {
       cleanUp()
       if (started) events.onEnd()
@@ -104,12 +112,16 @@ export async function startSlam(holder: HTMLElement, events: SessionEvents, simu
           const session = makeSession(XR8, scene, camera, cleanUp)
           current = session
           window.addEventListener('resize', fit)
+          document.addEventListener('visibilitychange', onVisibility)
           started = true
           resolve(session)
         },
         onUpdate: ({ processCpuResult }: any) => {
           const reality = processCpuResult?.reality
           if (!reality || !current) return
+          const now = performance.now()
+          if (lastFrame && now - lastFrame > LONG_GAP) events.onInterrupted()
+          lastFrame = now
           if (reality.trackingStatus === 'NORMAL') current.ready = true
           else if (reality.trackingReason === 'INITIALIZING') current.ready = false
           current.camera.updateMatrixWorld(true)
